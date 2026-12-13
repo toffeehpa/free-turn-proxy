@@ -96,6 +96,18 @@ func buildProvider(
 		}
 		logger.Infof("multi-provider: %d VK links, %d total streams", len(providers), total)
 		return multi.New(providers), nil
+	case config.ProviderVKTeams:
+		return vk.New(vk.Config{
+			Dialer:          dialer,
+			Platform:        string(cfg.VK.Platform),
+			StreamsPerCache: cfg.VK.StreamsPerCred,
+			StreamsAlive:    connected.Load,
+			FingerprintSeed: cfg.ClientID,
+			StatePaths:      vk.DefaultStatePaths(),
+			Teams:           true,
+			Log:             logger,
+			Debug:           cfg.Log.Debug,
+		}, solver)
 	default:
 		return nil, fmt.Errorf("unknown provider %q", cfg.Provider.Name)
 	}

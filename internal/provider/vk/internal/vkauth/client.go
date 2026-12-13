@@ -29,6 +29,8 @@ type Config struct {
 	Platform        browserprofile.Platform
 	FingerprintSeed string
 	StatePaths      []string
+	Teams           bool
+	GuestPaths      []string
 	Log             logx.Logger
 }
 
@@ -52,10 +54,14 @@ type Client struct {
 	gens      genStore
 
 	fetchMu            sync.Mutex
+	fetchFn            func(ctx context.Context, link string, streamID int) (string, string, []string, error)
 	lastFetchTime      time.Time
 	captchaAttempt     int
 	tokenChain         tokenChainFn
 	minFetchIntervalFn func() time.Duration
+
+	guests guestStore
+	guest  *teamsGuest
 }
 
 type tokenChainFn func(ctx context.Context, link string, streamID int, creds VKCredentials, jar tlsclient.CookieJar) (string, string, []string, error)
@@ -82,6 +88,11 @@ func New(cfg Config) *Client {
 		c.streamsFn = func() int32 { return 1 }
 	}
 	c.tokenChain = c.getTokenChain
+	c.fetchFn = c.fetch
+	if cfg.Teams {
+		c.fetchFn = c.fetchTeams
+		c.guests = guestStore{paths: cfg.GuestPaths}
+	}
 	c.minFetchIntervalFn = func() time.Duration {
 		return 3*time.Second + time.Duration(randx.Intn(3000))*time.Millisecond
 	}
@@ -228,7 +239,7 @@ func (c *Client) fetchSerialized(ctx context.Context, link string, streamID int)
 		case <-time.After(wait):
 		}
 	}
-	user, pass, addrs, err := c.fetch(ctx, link, streamID)
+	user, pass, addrs, err := c.fetchFn(ctx, link, streamID)
 	if ctx.Err() == nil {
 		c.lastFetchTime = time.Now()
 	}

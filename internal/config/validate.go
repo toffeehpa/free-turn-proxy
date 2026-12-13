@@ -75,11 +75,12 @@ func validateProvider(c *Client) error {
 		}
 		return nil
 	case ProviderVK:
+		if len(c.VK.Links) == 0 {
+			return errors.New("vk: need at least one link (-links / -link)")
+		}
+	case ProviderVKTeams:
 	default:
-		return fmt.Errorf("invalid -provider value %q: must be %s | %s | %s", c.Provider.Name, ProviderVK, ProviderDirect, ProviderSFU)
-	}
-	if len(c.VK.Links) == 0 {
-		return errors.New("vk: need at least one link (-links / -link)")
+		return fmt.Errorf("invalid -provider value %q: must be %s | %s | %s | %s", c.Provider.Name, ProviderVK, ProviderVKTeams, ProviderDirect, ProviderSFU)
 	}
 	if c.VK.StreamsPerCred <= 0 {
 		return errors.New("-streams-per-cred must be positive")

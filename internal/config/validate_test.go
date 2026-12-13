@@ -48,6 +48,15 @@ func TestValidateRejects(t *testing.T) {
 	}
 }
 
+func TestValidateVKTeamsWithoutLinks(t *testing.T) {
+	c := validClient()
+	c.Provider.Name = ProviderVKTeams
+	c.VK.Links = nil
+	if err := Validate(c); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
 func TestValidateRejectsNil(t *testing.T) {
 	if err := Validate(nil); err == nil {
 		t.Fatal("Validate(nil) error = nil")
