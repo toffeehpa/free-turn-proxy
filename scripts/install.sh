@@ -105,7 +105,7 @@ valid_hostport() {
     [[ "$1" =~ ^(\[[0-9a-fA-F:]{2,39}\]|[a-zA-Z0-9.-]{1,253}):([0-9]{1,5})$ ]] && valid_port "${BASH_REMATCH[2]}"
 }
 valid_kcp()    { [[ "$1" =~ ^((-kcp-(nodelay|interval|resend|nc|sndwnd|rcvwnd|mtu)\ [0-9]{1,6}|-kcp-acknodelay=(true|false))( |$))*$ ]]; }
-valid_sfu_room() { [ -z "$1" ] || [[ "$1" =~ ^https://(m\.)?vk\.(ru|com)/call/join/[A-Za-z0-9_-]+/?$ ]]; }
+valid_sfu_room() { [ -z "$1" ] || [ "$1" = new ] || [[ "$1" =~ ^https://(m\.)?vk\.(ru|com)/call/join/[A-Za-z0-9_-]+/?$ ]]; }
 valid_version() { [[ "$1" =~ ^(latest|local|v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; }
 
 # Подсеть WG: сетевой адрес, префикс /16../29 (сервер .1, клиенты с .2).
@@ -552,7 +552,7 @@ validate_config() {
     fi
     [ -z "$LOCAL_BIN" ] || [ -f "$LOCAL_BIN" ] || fail bad_arg "bin: нет файла $LOCAL_BIN"
     valid_kcp "$KCP_ARGS"                         || fail bad_arg "kcp: неверные параметры"
-    valid_sfu_room "$SFU_ROOM"                    || fail bad_arg "sfu-room: https://vk.ru/call/join/<код>"
+    valid_sfu_room "$SFU_ROOM"                    || fail bad_arg "sfu-room: new | https://vk.ru/call/join/<код>"
     valid_port "$FT_WEB_PORT"                     || fail bad_arg "web-port: 1-65535"
     [[ "$FT_WEB_TTL" =~ ^[0-9]{2,6}$ ]] && [ "$FT_WEB_TTL" -ge 60 ] || fail bad_arg "web-ttl: от 60 секунд"
 
@@ -792,10 +792,22 @@ bridge_remove() {
     systemctl daemon-reload 2>/dev/null || true
 }
 
+# Несозданный звонок не должен остаться в install.conf словом new.
+bridge_unset_new() { [ "$SFU_ROOM" != new ] || { SFU_ROOM=""; save_config; }; }
+
 bridge_apply() {
     if [ -z "$SFU_ROOM" ]; then bridge_remove; return 0; fi
-    has_systemd || { log_warn "systemd не найден - SFU-мост не поставлен"; return 0; }
-    bridge_ensure || { bridge_remove; return 0; }
+    has_systemd || { log_warn "systemd не найден - SFU-мост не поставлен"; bridge_unset_new; return 0; }
+    bridge_ensure || { bridge_remove; bridge_unset_new; return 0; }
+    # Гость Teams входит только в звонок Teams: его начинает сам мост, клиент берёт ссылку из ответа apply.
+    if [ "$SFU_ROOM" = new ]; then
+        local room
+        room=$("$BRIDGE_BIN" -create 2>/dev/null) || room=""
+        valid_sfu_room "$room" && [ "$room" != new ] || room=""
+        SFU_ROOM=$room
+        save_config
+        [ -n "$SFU_ROOM" ] || { log_warn "SFU-мост: не удалось начать звонок"; bridge_remove; return 0; }
+    fi
     cat > "$BRIDGE_UNIT" <<EOF
 [Unit]
 Description=Free Turn Proxy SFU bridge
@@ -1233,6 +1245,7 @@ cmd_apply() {
     conf=$(client_conf_file "$OWNER")
     d_raw owner "{\"client_id\":\"$cid\",\"pub\":\"$pub\",\"conf_b64\":\"$(conf_b64 "$conf" || true)\",\"link\":\"$(client_link "$OWNER" "$cid")\"}"
     d_str obf_key "$OBF_KEY"
+    d_str sfu_room "$SFU_ROOM"
     d_bool needs_restart "$([ -n "$PREV_SHARE" ] && [ "$PREV_SHARE" != "$(share_fingerprint)" ] && echo true || echo false)"
     ok
 }
@@ -1752,7 +1765,7 @@ Free Turn Proxy - установщик и контроллер сервера.
   --bin=PATH               свой бинарь сервера вместо релиза (version=local)
   --kcp-*=N                параметры KCP сервера для --mode=tcp
   --web-port=N --web-ttl=S веб-раздача файлов клиентов (default 8080, 900 c)
-  --sfu-room=URL           ссылка звонка для SFU-моста (клиенты -provider sfu); пусто - без моста
+  --sfu-room=URL           ссылка звонка для SFU-моста (клиенты -provider sfu); new - мост начнёт звонок сам; пусто - без моста
 
 JSON RPC (приложение, proto $PROTO_VERSION):
   freeturn <${RPC_COMMANDS// /|}> [--ключ=значение ...]

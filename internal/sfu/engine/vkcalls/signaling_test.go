@@ -92,7 +92,7 @@ func TestSignalingCommandFlow(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := dialSignaling(context.Background(), "ws"+server.URL[4:]+"?token=t&userId=42", nil)
+	client, err := dialSignaling(context.Background(), "ws"+server.URL[4:]+"?token=t&userId=42", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestSignalingCommandFlow(t *testing.T) {
 }
 
 func TestSignalingURL(t *testing.T) {
-	got, err := signalingURL("wss://calls.example.okcdn.ru/fb?token=t&userId=1")
+	got, err := signalingURL("wss://calls.example.okcdn.ru/fb?token=t&userId=1", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +175,7 @@ func TestSignalingURL(t *testing.T) {
 			t.Fatalf("url %q missing %q", got, want)
 		}
 	}
-	if _, err := signalingURL("https://calls.example/"); err == nil {
+	if _, err := signalingURL("https://calls.example/", ""); err == nil {
 		t.Fatal("expected endpoint error")
 	}
 }
@@ -240,7 +240,7 @@ func TestSignalingLargeCommandIsOneFrame(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := dialSignaling(context.Background(), "ws"+server.URL[4:]+"?token=t&userId=42", nil)
+	client, err := dialSignaling(context.Background(), "ws"+server.URL[4:]+"?token=t&userId=42", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +313,7 @@ func TestSignalingWaitsForServerTopology(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := dialSignaling(context.Background(), "ws"+server.URL[4:]+"?token=t&userId=42", nil)
+	client, err := dialSignaling(context.Background(), "ws"+server.URL[4:]+"?token=t&userId=42", "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +407,7 @@ func TestRecruitFlipsFreshRoom(t *testing.T) {
 			return engine.Credentials{URL: endpoint}, nil
 		},
 	}}
-	signal, err := dialSignaling(context.Background(), endpoint, nil)
+	signal, err := dialSignaling(context.Background(), endpoint, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -406,3 +406,29 @@ need_jq() { command -v jq >/dev/null 2>&1 || skip "нет jq"; }
     client_delete phone
     [ ! -L "$WEB_ROOT/$tok" ]
 }
+
+@test "bridge_apply: new - звонок начинает мост, ссылка уходит в конфиг" {
+    has_systemd() { return 0; }
+    bridge_ensure() { return 0; }
+    systemctl() { return 0; }
+    BRIDGE_UNIT="$BATS_TEST_TMPDIR/bridge.service"
+    BRIDGE_BIN="$BATS_TEST_TMPDIR/sfubridge"
+    printf '#!/bin/sh\necho https://vk.ru/call/join/42abcDEF_-\n' > "$BRIDGE_BIN"
+    chmod +x "$BRIDGE_BIN"
+    SFU_ROOM=new
+    bridge_apply
+    [ "$SFU_ROOM" = https://vk.ru/call/join/42abcDEF_- ]
+    grep -q 'SFU_ROOM="https://vk.ru/call/join/42abcDEF_-"' "$CONF_FILE"
+    grep -q -- "-room $SFU_ROOM " "$BRIDGE_UNIT"
+}
+
+@test "bridge_apply: new без созданного звонка не остаётся в конфиге" {
+    has_systemd() { return 0; }
+    bridge_ensure() { return 0; }
+    bridge_remove() { :; }
+    BRIDGE_BIN=/bin/false
+    SFU_ROOM=new
+    bridge_apply
+    [ -z "$SFU_ROOM" ]
+    grep -q 'SFU_ROOM=""' "$CONF_FILE"
+}

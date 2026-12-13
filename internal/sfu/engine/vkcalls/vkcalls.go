@@ -60,10 +60,11 @@ func referenceCapabilities() map[string]any {
 // rides the video track (the videochannel transport on top); the SFU bridges
 // no arbitrary data channel, so Send reports unsupported.
 type Session struct {
-	cfg      engine.Config
-	endpoint string
-	peerID   string
-	iceJSON  string
+	cfg        engine.Config
+	endpoint   string
+	peerID     string
+	iceJSON    string
+	clientType string
 
 	video engine.VideoTrackState
 
@@ -114,7 +115,8 @@ func New(_ context.Context, cfg engine.Config) (engine.Session, error) {
 	s := &Session{
 		cfg: cfg, endpoint: cfg.URL,
 		peerID: cfg.Extra["peer_id_hint"], iceJSON: cfg.Extra["ice_servers"],
-		closeCh: make(chan struct{}),
+		clientType: cfg.Extra["client_type"],
+		closeCh:    make(chan struct{}),
 	}
 	s.Configure(engine.ReconnectorConfig{
 		MaxAttempts: maxReconnects,
@@ -146,7 +148,7 @@ func (s *Session) Connect(ctx context.Context) error {
 
 	// A fresh join carries no peer id: the hint names this client only to a
 	// retry join (tgt=retry), which the reconnect path issues.
-	signal, err := dialSignaling(ctx, s.endpoint, s.cfg.Resolver)
+	signal, err := dialSignaling(ctx, s.endpoint, s.clientType, s.cfg.Resolver)
 	if err != nil {
 		return err
 	}
@@ -180,13 +182,17 @@ func (s *Session) Connect(ctx context.Context) error {
 		return ErrOfferTimeout
 	}
 	gen.sessionID = offerNote.SessionID
-	if _, err := signal.command(ctx, "change-media-settings", map[string]any{
-		"mediaSettings": map[string]any{"isAudioEnabled": false, "isVideoEnabled": false,
-			"isScreenSharingEnabled": false, "isFastScreenSharingEnabled": false,
-			"isAudioSharingEnabled": false, "isAnimojiEnabled": true},
-	}); err != nil {
-		signal.close()
-		return err
+	// A VK Teams guest may not change media (chgMs.prohibited); the data
+	// track does not need it.
+	if s.clientType != clientTypeTeams {
+		if _, err := signal.command(ctx, "change-media-settings", map[string]any{
+			"mediaSettings": map[string]any{"isAudioEnabled": false, "isVideoEnabled": false,
+				"isScreenSharingEnabled": false, "isFastScreenSharingEnabled": false,
+				"isAudioSharingEnabled": false, "isAnimojiEnabled": true},
+		}); err != nil {
+			signal.close()
+			return err
+		}
 	}
 	if err := s.negotiate(ctx, gen, offerNote.Description); err != nil {
 		gen.teardown()
@@ -720,6 +726,7 @@ func (s *Session) reconnect(ctx context.Context) error {
 		s.endpoint = creds.URL
 		s.peerID = creds.Extra["peer_id_hint"]
 		s.iceJSON = creds.Extra["ice_servers"]
+		s.clientType = creds.Extra["client_type"]
 		s.mu.Unlock()
 	}
 	if err := s.Connect(ctx); err != nil {

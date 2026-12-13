@@ -1,8 +1,10 @@
 // Package vkcalls implements the guest auth provider for VK Calls rooms.
 //
-// The provider walks the five-step anonymous chain observed in the spike
-// (docs/spikes/vkcalls/, spec section 4): bootstrap anonym token, call
-// preview, per-call anonym token, SDK anonymous login, join by link. It
+// By default the provider joins as a VK Teams guest (teams.go): VK closed
+// anonymous entry to its own calls. With VKGuest it walks the five-step
+// anonymous chain observed in the spike (docs/spikes/vkcalls/, spec
+// section 4): bootstrap anonym token, call preview, per-call anonym token,
+// SDK anonymous login, join by link. It
 // never uses or stores an account credential; Config.Token is rejected as
 // unsupported for Issue and is only read by RoomCreator (calls.start).
 //
@@ -91,10 +93,27 @@ func (e *GuestAPIError) Error() string {
 
 // Provider issues guest credentials for VK Calls rooms.
 type Provider struct {
-	// APIBase and FBBase default to the production endpoints; tests point
-	// them at a fake server.
-	APIBase string
-	FBBase  string
+	// APIBase, FBBase and TeamsBase default to the production endpoints;
+	// tests point them at a fake server.
+	APIBase   string
+	FBBase    string
+	TeamsBase string
+	// VKGuest walks the anonymous VK guest chain instead of the VK Teams
+	// one; VK answers it with 960 since anonymous call entry was closed.
+	VKGuest bool
+}
+
+// joinResponse is the calls backend's answer to a join by link.
+type joinResponse struct {
+	Endpoint   string `json:"endpoint"`
+	WTEndpoint string `json:"wt_endpoint"`
+	Token      string `json:"token"`
+	ID         string `json:"id"`
+	DeviceIdx  any    `json:"device_idx"`
+	ClientType string `json:"client_type"`
+	P2PForbid  *bool  `json:"p2p_forbidden"`
+	StunServer any    `json:"stun_server"`
+	TurnServer any    `json:"turn_server"`
 }
 
 // New returns a provider with the production endpoints.
@@ -136,6 +155,16 @@ func (p Provider) Issue(ctx context.Context, cfg auth.Config) (auth.Credentials,
 	client := protect.NewHTTPClient(cfg.Resolver)
 	ctx, cancel := context.WithTimeout(ctx, requestWait)
 	defer cancel()
+
+	if !p.VKGuest {
+		join, joinErr := p.issueTeams(ctx, client, link)
+		if joinErr != nil {
+			return auth.Credentials{}, joinErr
+		}
+		return credentialsFromJoin(link, "", join.Endpoint, join.Token,
+			join.DeviceIdx, join.ClientType, join.P2PForbid,
+			join.StunServer, join.TurnServer)
+	}
 
 	deviceID := "olcrtc-" + randomToken(16)
 	name := cfg.Name
@@ -201,17 +230,7 @@ func (p Provider) Issue(ctx context.Context, cfg auth.Config) (auth.Credentials,
 		return auth.Credentials{}, loginErr
 	}
 
-	join := struct {
-		Endpoint   string `json:"endpoint"`
-		WTEndpoint string `json:"wt_endpoint"`
-		Token      string `json:"token"`
-		ID         string `json:"id"`
-		DeviceIdx  any    `json:"device_idx"`
-		ClientType string `json:"client_type"`
-		P2PForbid  *bool  `json:"p2p_forbidden"`
-		StunServer any    `json:"stun_server"`
-		TurnServer any    `json:"turn_server"`
-	}{}
+	var join joinResponse
 	joinParams := map[string]string{
 		"joinLink": linkID(link), "isVideo": strFalse, "protocolVersion": "5",
 		"anonymToken": issued.Response.Token, "session_key": session.SessionKey,
