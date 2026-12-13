@@ -12,6 +12,7 @@ type TURNOpts struct {
 	Port         string
 	TransportUDP bool
 	N            int
+	Stagger      time.Duration
 }
 
 // ObfProfile - wire-профиль обфускации TURN-payload (internal/wire/<profile>/).

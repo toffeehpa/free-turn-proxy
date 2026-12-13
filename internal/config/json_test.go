@@ -156,6 +156,17 @@ func TestClientJSONTimingMsMapsToDuration(t *testing.T) {
 	}
 }
 
+func TestClientJSONStaggerMsMapsToDuration(t *testing.T) {
+	in := `{"peer":"1.2.3.4:5000","vk":{"links":["A"]},"turn":{"staggerMs":2000}}`
+	c, err := ParseClientJSON([]byte(in), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TURN.Stagger != 2*time.Second {
+		t.Errorf("TURN.Stagger = %v, want 2s", c.TURN.Stagger)
+	}
+}
+
 // Старый JSON без секций mode/kcp обязан читаться: поля optional, дефолт - udp.
 func TestParseClientJSONLegacyWithoutMode(t *testing.T) {
 	data := `{"peer":"1.2.3.4:5000","vk":{"links":["abcdef"]}}`

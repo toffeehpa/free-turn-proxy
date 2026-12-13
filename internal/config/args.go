@@ -29,6 +29,7 @@ func ClientArgs(c *Client) []string {
 	addIf(c.TURN.N != def.TURN.N, "-n", strconv.Itoa(c.TURN.N))
 	addIf(c.VK.StreamsPerCred != def.VK.StreamsPerCred, "-streams-per-cred", strconv.Itoa(c.VK.StreamsPerCred))
 	addIf(c.TURN.TransportUDP != def.TURN.TransportUDP, "-transport", TransportUDP)
+	addIf(c.TURN.Stagger > 0, "-alloc-stagger", c.TURN.Stagger.String())
 	addIf(c.Proxy.Mode != def.Proxy.Mode, "-mode", string(c.Proxy.Mode))
 	addIf(c.Proxy.Bond, "-bond")
 	args = append(args, kcpArgs(c.KCP.Profile, def.KCP.Profile)...)

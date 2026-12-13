@@ -25,6 +25,7 @@ type raw struct {
 	N              int
 	StreamsPerCred int
 	Transport      string
+	AllocStagger   time.Duration
 	Mode           string
 	Bond           bool
 
@@ -146,6 +147,7 @@ func assemble(r raw) (*Client, error) {
 			Port:         r.Port,
 			TransportUDP: r.Transport == TransportUDP,
 			N:            n,
+			Stagger:      r.AllocStagger,
 		},
 		Obf: ObfOpts{
 			Profile: ObfProfile(r.ObfProfile),

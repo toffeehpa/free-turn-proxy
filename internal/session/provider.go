@@ -38,10 +38,18 @@ func (s *Session) link(dialer net.Dialer, peer *net.UDPAddr) (udprelay.AuthHandl
 		return nil, nil, err
 	}
 	log.Infof("provider=%s", prov.Name())
+	var spread *allocpace.Pacer
+	if s.cfg.TURN.Stagger > 0 {
+		spread = allocpace.NewSpread(s.cfg.TURN.Stagger)
+	}
 	getCreds := func(ctx context.Context, streamID int) (string, string, []string, error) {
 		c, err := prov.GetCredentials(ctx, streamID)
 		if err != nil {
 			return "", "", nil, err
+		}
+		// Разнос меряется у самого Allocate: потоки, ждавшие общий fetch реквизитов, иначе уйдут залпом.
+		if !spread.Wait(ctx) {
+			return "", "", nil, ctx.Err()
 		}
 		return c.User, c.Pass, c.ServerAddrs, nil
 	}

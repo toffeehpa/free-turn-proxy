@@ -85,3 +85,18 @@ func TestAllocPacerNilIsPassthrough(t *testing.T) {
 		t.Fatal("nil pacer must respect cancelled context")
 	}
 }
+
+func TestAllocPacerSpreadStaysInRange(t *testing.T) {
+	t.Parallel()
+	const mean = 10 * time.Millisecond
+	p := NewSpread(mean)
+
+	prev := p.slot()
+	for range 50 {
+		slot := p.slot()
+		if gap := slot.Sub(prev); gap < mean/2 || gap >= mean*3/2 {
+			t.Fatalf("gap %v, want in [%v, %v)", gap, mean/2, mean*3/2)
+		}
+		prev = slot
+	}
+}

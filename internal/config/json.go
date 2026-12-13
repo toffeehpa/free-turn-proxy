@@ -46,6 +46,7 @@ type turnJSON struct {
 	Transport string `json:"transport"`
 	Host      string `json:"host"`
 	Port      string `json:"port"`
+	StaggerMs int    `json:"staggerMs,omitempty"`
 }
 
 type proxyJSON struct {
@@ -137,6 +138,7 @@ func defaultClientJSON() ClientJSON {
 			Transport: r.Transport,
 			Host:      r.Turn,
 			Port:      r.Port,
+			StaggerMs: int(r.AllocStagger / time.Millisecond),
 		},
 		Proxy: proxyJSON{Mode: r.Mode, Listen: r.Listen},
 		KCP:   kcpJSONFrom(r.KCP),
@@ -173,6 +175,7 @@ func (j ClientJSON) toRaw() raw {
 		N:              j.TURN.N,
 		StreamsPerCred: j.VK.StreamsPerCred,
 		Transport:      j.TURN.Transport,
+		AllocStagger:   time.Duration(j.TURN.StaggerMs) * time.Millisecond,
 		Mode:           j.Proxy.Mode,
 		Bond:           j.Proxy.Bond,
 

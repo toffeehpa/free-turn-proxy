@@ -40,6 +40,9 @@ func Validate(c *Client) error {
 	if err := validateKCPFor(c.KCP, c.Proxy.Mode); err != nil {
 		return err
 	}
+	if c.TURN.Stagger < 0 {
+		return errors.New("-alloc-stagger must not be negative")
+	}
 	return validateObfTiming(c.Obf)
 }
 
