@@ -70,9 +70,9 @@ func (s guestStore) save(g *teamsGuest) bool {
 	return statedir.WriteFirst(s.paths, b)
 }
 
-// fetchTeams получает TURN из звонка, который гость VK Teams начинает сам:
-// ссылка и аккаунт VK не нужны.
-func (c *Client) fetchTeams(ctx context.Context, _ string, streamID int) (string, string, []string, error) {
+// fetchTeams получает TURN из звонка гостя VK Teams: по ссылке гость входит
+// в звонок (он должен быть типа VK Teams, как у sfubridge), без неё начинает свой.
+func (c *Client) fetchTeams(ctx context.Context, link string, streamID int) (string, string, []string, error) {
 	if time.Now().Unix() < c.lockout.Load() {
 		return "", "", nil, fmt.Errorf("%w: %w", ErrCaptchaWaitRequired, ErrLockoutActive)
 	}
@@ -93,14 +93,14 @@ func (c *Client) fetchTeams(ctx context.Context, _ string, streamID int) (string
 		}
 	}
 
-	user, pass, addrs, err := c.teamsCall(ctx, httpClient, profile, streamID)
+	user, pass, addrs, err := c.teamsCall(ctx, httpClient, profile, link, streamID)
 	var apiErr *teamsError
 	if err != nil && saved && errors.As(err, &apiErr) && apiErr.stage != "call" {
 		c.log.Warnf("[STREAM %d] [VK Teams] Saved guest rejected (%v), registering a new one", streamID, err)
 		if err = c.registerGuest(ctx, httpClient, profile, streamID); err != nil {
 			return "", "", nil, err
 		}
-		user, pass, addrs, err = c.teamsCall(ctx, httpClient, profile, streamID)
+		user, pass, addrs, err = c.teamsCall(ctx, httpClient, profile, link, streamID)
 	}
 	return user, pass, addrs, err
 }
@@ -128,7 +128,7 @@ func (c *Client) registerGuest(ctx context.Context, httpClient tlsclient.HttpCli
 	return nil
 }
 
-func (c *Client) teamsCall(ctx context.Context, httpClient tlsclient.HttpClient, profile browserprofile.Profile, streamID int) (string, string, []string, error) {
+func (c *Client) teamsCall(ctx context.Context, httpClient tlsclient.HttpClient, profile browserprofile.Profile, link string, streamID int) (string, string, []string, error) {
 	g := c.guest
 	resp, err := c.teamsRequest(ctx, httpClient, profile, "session", teamsAPI+"wim/aim/startSession",
 		"application/x-www-form-urlencoded", neturl.Values{
@@ -190,18 +190,31 @@ func (c *Client) teamsCall(ctx context.Context, httpClient tlsclient.HttpClient,
 		return "", "", nil, &teamsError{"login", "missing session_key"}
 	}
 
-	resp, err = c.teamsRequest(ctx, httpClient, profile, "call", callsBase+"/fb.do",
-		"application/x-www-form-urlencoded", neturl.Values{
-			"method":          {"vchat.startConversation"},
+	form := neturl.Values{
+		"method":          {"vchat.startConversation"},
+		"application_key": {teamsAppKey},
+		"format":          {"JSON"},
+		"session_key":     {sessionKey},
+		"anonymToken":     {callToken},
+		"conversationId":  {uuid.NewString()},
+		"isVideo":         {"false"},
+		"protocolVersion": {"6"},
+		"createJoinLink":  {"true"},
+	}
+	if link != "" {
+		form = neturl.Values{
+			"method":          {"vchat.joinConversationByLink"},
 			"application_key": {teamsAppKey},
 			"format":          {"JSON"},
 			"session_key":     {sessionKey},
 			"anonymToken":     {callToken},
-			"conversationId":  {uuid.NewString()},
+			"joinLink":        {link},
 			"isVideo":         {"false"},
-			"protocolVersion": {"6"},
-			"createJoinLink":  {"true"},
-		}.Encode(), "")
+			"protocolVersion": {"5"},
+		}
+	}
+	resp, err = c.teamsRequest(ctx, httpClient, profile, "call", callsBase+"/fb.do",
+		"application/x-www-form-urlencoded", form.Encode(), "")
 	if err != nil {
 		return "", "", nil, err
 	}

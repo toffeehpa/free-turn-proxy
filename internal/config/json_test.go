@@ -179,6 +179,13 @@ func TestClientJSONVKAccounts(t *testing.T) {
 	if _, err := ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"remixsid":"rs"}]}}`), ""); err == nil {
 		t.Fatal("account without p accepted")
 	}
+	if _, err := ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accountsOnly":true}}`), ""); err == nil {
+		t.Fatal("accountsOnly without accounts accepted")
+	}
+	c, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"links":["https://vk.ru/call/join/abc"],"accountsOnly":true,"accounts":[{"p":"pp"}]}}`), "")
+	if err != nil || !c.VK.AccountsOnly || len(c.VK.Links) != 1 || c.VK.Links[0] != "abc" {
+		t.Fatalf("vkteams with link: %+v, %v", c.VK, err)
+	}
 }
 
 // Старый JSON без секций mode/kcp обязан читаться: поля optional, дефолт - udp.

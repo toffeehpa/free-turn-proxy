@@ -105,7 +105,12 @@ func buildProvider(
 		logger.Infof("multi-provider: %d VK links, %d total streams", len(providers), total)
 		return multi.New(providers), nil
 	case config.ProviderVKTeams:
+		var link string
+		if len(cfg.VK.Links) > 0 {
+			link = cfg.VK.Links[0]
+		}
 		return vk.New(vk.Config{
+			Link:            link,
 			Dialer:          dialer,
 			Platform:        string(cfg.VK.Platform),
 			StreamsPerCache: cfg.VK.StreamsPerCred,
@@ -114,6 +119,7 @@ func buildProvider(
 			StatePaths:      vk.DefaultStatePaths(),
 			Teams:           true,
 			Accounts:        vkAccounts(cfg.VK.Accounts),
+			AccountsOnly:    cfg.VK.AccountsOnly,
 			Log:             logger,
 			Debug:           cfg.Log.Debug,
 		}, solver)

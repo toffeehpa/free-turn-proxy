@@ -32,6 +32,7 @@ type Config struct {
 	Teams           bool
 	GuestPaths      []string
 	Accounts        []Account
+	AccountsOnly    bool
 	Log             logx.Logger
 }
 
@@ -98,6 +99,7 @@ func New(cfg Config) *Client {
 		for _, a := range cfg.Accounts {
 			c.accounts = append(c.accounts, accountState{Account: a})
 		}
+		c.teamsDown = cfg.AccountsOnly && len(c.accounts) > 0
 	}
 	c.minFetchIntervalFn = func() time.Duration {
 		return 3*time.Second + time.Duration(randx.Intn(3000))*time.Millisecond

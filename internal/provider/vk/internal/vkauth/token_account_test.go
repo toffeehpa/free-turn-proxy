@@ -16,6 +16,7 @@ type fakeVKBackend struct {
 	mu        sync.Mutex
 	steps     []string
 	guestDown bool
+	joined    string
 }
 
 func (f *fakeVKBackend) step(s string) {
@@ -37,6 +38,12 @@ func (f *fakeVKBackend) serve(t *testing.T) *httptest.Server {
 				return
 			}
 			write(w, map[string]any{"status": map[string]any{"code": 20000}, "results": map[string]any{"token": "gt", "sn": "sn"}})
+		case r.URL.Path == "/teams/wim/aim/startSession":
+			f.step("session")
+			write(w, map[string]any{"response": map[string]any{"statusCode": 200, "data": map[string]any{"aimsid": "aim"}}})
+		case r.URL.Path == "/teams/rapi/okcalls/getAuthToken":
+			f.step("token")
+			write(w, map[string]any{"status": map[string]any{"code": 20000}, "results": map[string]any{"token": "tt"}})
 		case r.URL.Query().Get("act") == "web_token":
 			f.step("web_token")
 			if !strings.Contains(r.Header.Get("Cookie"), "remixsid=fresh") {
@@ -63,6 +70,11 @@ func (f *fakeVKBackend) serve(t *testing.T) *httptest.Server {
 			switch r.PostForm.Get("method") {
 			case "auth.anonymLogin":
 				write(w, map[string]any{"session_key": "sk"})
+			case "vchat.joinConversationByLink":
+				f.mu.Lock()
+				f.joined = r.PostForm.Get("joinLink")
+				f.mu.Unlock()
+				fallthrough
 			case "vchat.startConversation":
 				write(w, map[string]any{"turn_server": map[string]any{
 					"username": "u", "credential": "c", "urls": []string{"turn:1.2.3.4:19302?transport=udp"}}})
@@ -124,5 +136,30 @@ func TestRelayWithoutAccountsKeepsGuestError(t *testing.T) {
 	var apiErr *teamsError
 	if !errors.As(err, &apiErr) || c.teamsDown {
 		t.Fatalf("err = %v, teamsDown = %v", err, c.teamsDown)
+	}
+}
+
+func TestRelayJoinsCallByLink(t *testing.T) {
+	f := &fakeVKBackend{}
+	withFakeVK(t, f)
+	c := New(Config{Teams: true, Accounts: []Account{{Cookie: "good-p"}}})
+	if _, _, _, err := c.fetchRelay(context.Background(), "bridgeCall", 1); err != nil {
+		t.Fatal(err)
+	}
+	want := "guest,session,token,auth.anonymLogin,vchat.joinConversationByLink"
+	if got := strings.Join(f.steps, ","); got != want || f.joined != "bridgeCall" {
+		t.Fatalf("steps %s joined %q, want %s", got, f.joined, want)
+	}
+}
+
+func TestRelayAccountsOnlySkipsGuest(t *testing.T) {
+	f := &fakeVKBackend{}
+	withFakeVK(t, f)
+	c := New(Config{Teams: true, AccountsOnly: true, Accounts: []Account{{Cookie: "good-p"}}})
+	if _, _, _, err := c.fetchRelay(context.Background(), "bridgeCall", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.steps, ","); strings.Contains(got, "guest") || strings.Contains(got, "joinConversationByLink") {
+		t.Fatalf("steps %s: guest used with AccountsOnly", got)
 	}
 }

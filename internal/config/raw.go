@@ -40,6 +40,7 @@ type raw struct {
 	Platform      string
 	Accounts      []VKAccount
 	AccountsFile  string
+	AccountsOnly  bool
 
 	DNSMode    string
 	DNSServers string
@@ -171,6 +172,7 @@ func assemble(r raw) (*Client, error) {
 			ManualCaptcha:  r.ManualCaptcha,
 			Platform:       platform,
 			Accounts:       r.Accounts,
+			AccountsOnly:   r.AccountsOnly,
 		},
 		DNS: DNSOpts{Mode: r.DNSMode},
 		Log: LogOpts{Debug: r.Debug},

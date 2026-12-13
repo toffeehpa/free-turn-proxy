@@ -61,6 +61,7 @@ type vkJSON struct {
 	ManualCaptcha  bool        `json:"manualCaptcha"`
 	Platform       string      `json:"platform"`
 	Accounts       []VKAccount `json:"accounts,omitempty"`
+	AccountsOnly   bool        `json:"accountsOnly,omitempty"`
 }
 
 type obfJSON struct {
@@ -187,6 +188,7 @@ func (j ClientJSON) toRaw() raw {
 		ManualCaptcha: j.VK.ManualCaptcha,
 		Platform:      j.VK.Platform,
 		Accounts:      j.VK.Accounts,
+		AccountsOnly:  j.VK.AccountsOnly,
 
 		DNSMode:    j.DNS.Mode,
 		DNSServers: strings.Join(j.DNS.Servers, ","),

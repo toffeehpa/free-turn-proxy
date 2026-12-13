@@ -29,6 +29,7 @@ type Config struct {
 	StatePaths      []string
 	Teams           bool
 	Accounts        []Account
+	AccountsOnly    bool
 	Log             logx.Logger
 	Debug           bool
 }
@@ -62,6 +63,7 @@ func New(cfg Config, solver ManualSolverFunc) (*Provider, error) {
 		StatePaths:      cfg.StatePaths,
 		Teams:           cfg.Teams,
 		Accounts:        cfg.Accounts,
+		AccountsOnly:    cfg.AccountsOnly,
 		GuestPaths:      statedir.Paths(vkauth.GuestStateFile),
 		Log:             cfg.Log,
 	})

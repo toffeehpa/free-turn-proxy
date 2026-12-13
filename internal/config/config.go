@@ -63,6 +63,7 @@ type VKOpts struct {
 	ManualCaptcha  bool
 	Platform       Platform
 	Accounts       []VKAccount
+	AccountsOnly   bool
 }
 
 // VKAccount - сессия аккаунта VK для -provider vkteams, когда гостя не пускают.

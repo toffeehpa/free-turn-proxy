@@ -82,6 +82,12 @@ func validateProvider(c *Client) error {
 			return errors.New("vk: need at least one link (-links / -link)")
 		}
 	case ProviderVKTeams:
+		if len(c.VK.Links) > 1 {
+			return errors.New("vkteams: at most one link")
+		}
+		if c.VK.AccountsOnly && len(c.VK.Accounts) == 0 {
+			return errors.New("-vk-accounts-only: no accounts in -vk-accounts")
+		}
 		for i, a := range c.VK.Accounts {
 			if a.P == "" {
 				return fmt.Errorf("vk account %d: empty p cookie", i+1)
