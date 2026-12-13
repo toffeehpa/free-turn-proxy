@@ -82,6 +82,11 @@ func validateProvider(c *Client) error {
 			return errors.New("vk: need at least one link (-links / -link)")
 		}
 	case ProviderVKTeams:
+		for i, a := range c.VK.Accounts {
+			if a.P == "" {
+				return fmt.Errorf("vk account %d: empty p cookie", i+1)
+			}
+		}
 	default:
 		return fmt.Errorf("invalid -provider value %q: must be %s | %s | %s | %s", c.Provider.Name, ProviderVK, ProviderVKTeams, ProviderDirect, ProviderSFU)
 	}

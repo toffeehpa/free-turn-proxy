@@ -57,6 +57,7 @@ func ParseClient(args []string, errOut io.Writer) (*Client, error) {
 	fs.IntVar(&r.StreamsPerCred, "streams-per-cred", r.StreamsPerCred, "TURN-потоков на один кеш VK-creds; только -provider vk | vkteams")
 	fs.BoolVar(&r.Debug, "debug", r.Debug, "подробные debug-логи")
 	fs.BoolVar(&r.ManualCaptcha, "manual-captcha", r.ManualCaptcha, "ручная VK captcha в браузере вместо авто; только -provider vk")
+	fs.StringVar(&r.AccountsFile, "vk-accounts", r.AccountsFile, "JSON-файл с сессиями аккаунтов VK [{\"p\":...}]; -provider vkteams берёт их, когда гостя не пускают")
 	fs.StringVar(&r.Platform, "platform", r.Platform, "класс устройства персоны VK-auth: desktop | mobile; только -provider vk | vkteams")
 	fs.IntVar(&r.SFUFPS, "sfu-fps", r.SFUFPS, "кадров в секунду видеотрека, 1..240; 0 - дефолт (120); только -provider sfu")
 	fs.IntVar(&r.SFUBatch, "sfu-batch", r.SFUBatch, "пакетов в одном кадре; 0 - дефолт (64); меньше - ровнее пинг под нагрузкой; только -provider sfu")

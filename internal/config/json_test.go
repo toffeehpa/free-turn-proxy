@@ -167,6 +167,20 @@ func TestClientJSONStaggerMsMapsToDuration(t *testing.T) {
 	}
 }
 
+func TestClientJSONVKAccounts(t *testing.T) {
+	in := `{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"p":"pp","remixsid":"rs","ua":"UA"}]}}`
+	c, err := ParseClientJSON([]byte(in), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.VK.Accounts) != 1 || c.VK.Accounts[0] != (VKAccount{P: "pp", RemixSID: "rs", UA: "UA"}) {
+		t.Fatalf("VK.Accounts = %+v", c.VK.Accounts)
+	}
+	if _, err := ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"remixsid":"rs"}]}}`), ""); err == nil {
+		t.Fatal("account without p accepted")
+	}
+}
+
 // Старый JSON без секций mode/kcp обязан читаться: поля optional, дефолт - udp.
 func TestParseClientJSONLegacyWithoutMode(t *testing.T) {
 	data := `{"peer":"1.2.3.4:5000","vk":{"links":["abcdef"]}}`

@@ -26,7 +26,6 @@ import (
 const GuestStateFile = "vkteams_guest.json"
 
 const (
-	teamsAPI    = "https://u.myteam.vmailru.net/api/v149/"
 	teamsAppKey = "CIAPPDKGDIHBABABA"
 	teamsWIMKey = "ic1zmlWFTdkiTnkL"
 )
@@ -176,7 +175,7 @@ func (c *Client) teamsCall(ctx context.Context, httpClient tlsclient.HttpClient,
 	if err != nil {
 		return "", "", nil, err
 	}
-	resp, err = c.teamsRequest(ctx, httpClient, profile, "login", "https://calls.okcdn.ru/fb.do",
+	resp, err = c.teamsRequest(ctx, httpClient, profile, "login", callsBase+"/fb.do",
 		"application/x-www-form-urlencoded", neturl.Values{
 			"method":          {"auth.anonymLogin"},
 			"application_key": {teamsAppKey},
@@ -191,7 +190,7 @@ func (c *Client) teamsCall(ctx context.Context, httpClient tlsclient.HttpClient,
 		return "", "", nil, &teamsError{"login", "missing session_key"}
 	}
 
-	resp, err = c.teamsRequest(ctx, httpClient, profile, "call", "https://calls.okcdn.ru/fb.do",
+	resp, err = c.teamsRequest(ctx, httpClient, profile, "call", callsBase+"/fb.do",
 		"application/x-www-form-urlencoded", neturl.Values{
 			"method":          {"vchat.startConversation"},
 			"application_key": {teamsAppKey},

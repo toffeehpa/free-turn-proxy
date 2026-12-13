@@ -62,6 +62,16 @@ type VKOpts struct {
 	StreamsPerCred int
 	ManualCaptcha  bool
 	Platform       Platform
+	Accounts       []VKAccount
+}
+
+// VKAccount - сессия аккаунта VK для -provider vkteams, когда гостя не пускают.
+// P - кука p с login.vk.ru, UA и SecChUA - персона, с которой был вход.
+type VKAccount struct {
+	P        string `json:"p"`
+	RemixSID string `json:"remixsid,omitempty"`
+	UA       string `json:"ua,omitempty"`
+	SecChUA  string `json:"secChUa,omitempty"`
 }
 
 type ProviderOpts struct {

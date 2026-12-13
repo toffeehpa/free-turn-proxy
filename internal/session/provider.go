@@ -113,10 +113,19 @@ func buildProvider(
 			FingerprintSeed: cfg.ClientID,
 			StatePaths:      vk.DefaultStatePaths(),
 			Teams:           true,
+			Accounts:        vkAccounts(cfg.VK.Accounts),
 			Log:             logger,
 			Debug:           cfg.Log.Debug,
 		}, solver)
 	default:
 		return nil, fmt.Errorf("unknown provider %q", cfg.Provider.Name)
 	}
+}
+
+func vkAccounts(in []config.VKAccount) []vk.Account {
+	out := make([]vk.Account, 0, len(in))
+	for _, a := range in {
+		out = append(out, vk.Account{Cookie: a.P, RemixSID: a.RemixSID, UserAgent: a.UA, SecChUa: a.SecChUA})
+	}
+	return out
 }

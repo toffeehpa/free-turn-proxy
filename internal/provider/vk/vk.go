@@ -14,6 +14,9 @@ import (
 	"github.com/toffeehpa/free-turn-proxy/internal/statedir"
 )
 
+// Account - сессия аккаунта VK, которой Relay пользуется, когда гостя Teams не пускают.
+type Account = vkauth.Account
+
 type Config struct {
 	Link            string
 	Dialer          net.Dialer
@@ -25,6 +28,7 @@ type Config struct {
 	FingerprintSeed string
 	StatePaths      []string
 	Teams           bool
+	Accounts        []Account
 	Log             logx.Logger
 	Debug           bool
 }
@@ -57,6 +61,7 @@ func New(cfg Config, solver ManualSolverFunc) (*Provider, error) {
 		FingerprintSeed: cfg.FingerprintSeed,
 		StatePaths:      cfg.StatePaths,
 		Teams:           cfg.Teams,
+		Accounts:        cfg.Accounts,
 		GuestPaths:      statedir.Paths(vkauth.GuestStateFile),
 		Log:             cfg.Log,
 	})

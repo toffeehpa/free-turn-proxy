@@ -31,6 +31,7 @@ type Config struct {
 	StatePaths      []string
 	Teams           bool
 	GuestPaths      []string
+	Accounts        []Account
 	Log             logx.Logger
 }
 
@@ -60,8 +61,10 @@ type Client struct {
 	tokenChain         tokenChainFn
 	minFetchIntervalFn func() time.Duration
 
-	guests guestStore
-	guest  *teamsGuest
+	guests    guestStore
+	guest     *teamsGuest
+	accounts  []accountState
+	teamsDown bool
 }
 
 type tokenChainFn func(ctx context.Context, link string, streamID int, creds VKCredentials, jar tlsclient.CookieJar) (string, string, []string, error)
@@ -90,8 +93,11 @@ func New(cfg Config) *Client {
 	c.tokenChain = c.getTokenChain
 	c.fetchFn = c.fetch
 	if cfg.Teams {
-		c.fetchFn = c.fetchTeams
+		c.fetchFn = c.fetchRelay
 		c.guests = guestStore{paths: cfg.GuestPaths}
+		for _, a := range cfg.Accounts {
+			c.accounts = append(c.accounts, accountState{Account: a})
+		}
 	}
 	c.minFetchIntervalFn = func() time.Duration {
 		return 3*time.Second + time.Duration(randx.Intn(3000))*time.Millisecond

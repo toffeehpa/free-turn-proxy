@@ -56,10 +56,11 @@ type proxyJSON struct {
 }
 
 type vkJSON struct {
-	Links          []string `json:"links"`
-	StreamsPerCred int      `json:"streamsPerCred"`
-	ManualCaptcha  bool     `json:"manualCaptcha"`
-	Platform       string   `json:"platform"`
+	Links          []string    `json:"links"`
+	StreamsPerCred int         `json:"streamsPerCred"`
+	ManualCaptcha  bool        `json:"manualCaptcha"`
+	Platform       string      `json:"platform"`
+	Accounts       []VKAccount `json:"accounts,omitempty"`
 }
 
 type obfJSON struct {
@@ -185,6 +186,7 @@ func (j ClientJSON) toRaw() raw {
 
 		ManualCaptcha: j.VK.ManualCaptcha,
 		Platform:      j.VK.Platform,
+		Accounts:      j.VK.Accounts,
 
 		DNSMode:    j.DNS.Mode,
 		DNSServers: strings.Join(j.DNS.Servers, ","),

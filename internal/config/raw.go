@@ -1,7 +1,9 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -36,6 +38,8 @@ type raw struct {
 
 	ManualCaptcha bool
 	Platform      string
+	Accounts      []VKAccount
+	AccountsFile  string
 
 	DNSMode    string
 	DNSServers string
@@ -166,6 +170,7 @@ func assemble(r raw) (*Client, error) {
 			StreamsPerCred: r.StreamsPerCred,
 			ManualCaptcha:  r.ManualCaptcha,
 			Platform:       platform,
+			Accounts:       r.Accounts,
 		},
 		DNS: DNSOpts{Mode: r.DNSMode},
 		Log: LogOpts{Debug: r.Debug},
@@ -185,6 +190,13 @@ func assemble(r raw) (*Client, error) {
 
 	if r.DNSServers != "" {
 		c.DNS.Servers = strings.Split(r.DNSServers, ",")
+	}
+	if r.AccountsFile != "" {
+		accounts, err := readVKAccounts(r.AccountsFile)
+		if err != nil {
+			return nil, err
+		}
+		c.VK.Accounts = append(c.VK.Accounts, accounts...)
 	}
 
 	if c.Obf.GenKey {
@@ -227,4 +239,17 @@ func normalizeVKLinks(links, link string) []string {
 		return nil
 	}
 	return out
+}
+
+// readVKAccounts читает сессии аккаунтов из файла: в аргументах куки видны в ps.
+func readVKAccounts(path string) ([]VKAccount, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // путь задаёт пользователь флагом
+	if err != nil {
+		return nil, fmt.Errorf("-vk-accounts: %w", err)
+	}
+	var accounts []VKAccount
+	if err := json.Unmarshal(b, &accounts); err != nil {
+		return nil, fmt.Errorf("-vk-accounts: %w", err)
+	}
+	return accounts, nil
 }
