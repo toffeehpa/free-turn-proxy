@@ -182,6 +182,30 @@ func TestParseClient_ObfTimingRequiresObf(t *testing.T) {
 	}
 }
 
+func TestVideoProfiles(t *testing.T) {
+	for _, profile := range []ObfProfile{ObfProfileRTPVP8, ObfProfileRTPH264} {
+		t.Run(string(profile), func(t *testing.T) {
+			flags := []string{"-obf-profile", string(profile), "-obf-key", testObfKey}
+			client := append(validClientArgs(), flags...)
+			server := append([]string{"-connect", "x:1"}, flags...)
+			c, err := ParseClient(client, io.Discard)
+			if err != nil || c.Obf.Profile != profile {
+				t.Fatalf("client: %v", err)
+			}
+			s, err := ParseServer(server, io.Discard)
+			if err != nil || s.Obf.Profile != profile {
+				t.Fatalf("server: %v", err)
+			}
+			if _, err := ParseClient(append(client, "-obf-timing", "20ms"), io.Discard); err == nil {
+				t.Fatal("client accepted audio pacing")
+			}
+			if _, err := ParseServer(append(server, "-obf-timing", "20ms"), io.Discard); err == nil {
+				t.Fatal("server accepted audio pacing")
+			}
+		})
+	}
+}
+
 func TestParseClient_ObfTimingValid(t *testing.T) {
 	args := append(validClientArgs(), "-obf-profile", "rtpopus3", "-obf-key", testObfKey, "-obf-timing", "20ms")
 	c, err := ParseClient(args, io.Discard)

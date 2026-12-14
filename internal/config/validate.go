@@ -180,6 +180,9 @@ func validateObfTiming(o ObfOpts) error {
 	if o.Timing <= 0 {
 		return nil
 	}
+	if o.Profile == ObfProfileRTPVP8 || o.Profile == ObfProfileRTPH264 {
+		return fmt.Errorf("-obf-timing is not supported with %s", o.Profile)
+	}
 	if !o.Enabled() {
 		return errors.New("-obf-timing requires -obf-profile != none")
 	}
@@ -188,9 +191,10 @@ func validateObfTiming(o ObfOpts) error {
 
 func validateObfProfile(p ObfProfile) error {
 	switch p {
-	case ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3:
+	case ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3, ObfProfileRTPVP8, ObfProfileRTPH264:
 		return nil
 	default:
-		return fmt.Errorf("invalid -obf-profile value %q: must be %s | %s | %s | %s", p, ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3)
+		return fmt.Errorf("invalid -obf-profile value %q: must be %s | %s | %s | %s | %s | %s", p,
+			ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3, ObfProfileRTPVP8, ObfProfileRTPH264)
 	}
 }

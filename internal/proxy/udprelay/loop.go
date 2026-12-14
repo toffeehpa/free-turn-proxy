@@ -305,8 +305,28 @@ func recycleOnPermDead(ctx context.Context, cancel context.CancelFunc, deps *Dep
 	}
 }
 
+// Считаем байты при отправке: в очереди кадра ещё нет заголовка и тега AEAD.
+type countedRelay struct {
+	net.PacketConn
+	addTx func(int)
+}
+
+func (c *countedRelay) WriteTo(p []byte, addr net.Addr) (int, error) {
+	n, err := c.PacketConn.WriteTo(p, addr)
+	c.addTx(n)
+	return n, err
+}
+
 func relayUplink(ctx context.Context, deps *Deps, params *Params, codec wire.Codec, conn2, relayConn net.PacketConn, peer net.Addr, pipeAddr *atomic.Value, streamID int) {
 	var buf, readSlot []byte
+	if params.TrafficStats != nil {
+		relayConn = &countedRelay{PacketConn: relayConn, addTx: params.TrafficStats.AddTx}
+	}
+	if params.Profile == wire.ProfileRTPVP8 || params.Profile == wire.ProfileRTPH264 {
+		pc := &wire.RelayPacketConn{Relay: relayConn, Peer: peer, Codec: codec}
+		defer pc.Stop()
+		relayConn, codec = pc, nil
+	}
 	if codec != nil {
 		buf = make([]byte, codec.MaxWire(maxRecordLen))
 		readSlot = buf[codec.HeaderLen() : codec.HeaderLen()+maxRecordLen]
@@ -335,11 +355,7 @@ func relayUplink(ctx context.Context, deps *Deps, params *Params, codec wire.Cod
 			out = buf[:written]
 		}
 
-		written, err := relayConn.WriteTo(out, peer)
-		if params.TrafficStats != nil {
-			params.TrafficStats.AddTx(written)
-		}
-		if err != nil {
+		if _, err := relayConn.WriteTo(out, peer); err != nil {
 			return
 		}
 	}

@@ -111,6 +111,19 @@ need_jq() { command -v jq >/dev/null 2>&1 || skip "нет jq"; }
     [[ "$output" == *$'-obf-profile\nrtpopus3\n-obf-key\nabc'* ]]
 }
 
+@test "видеопрофили: ключ, аргументы сервера и ссылка" {
+    for profile in rtpvp8 rtph264; do
+        OBF_KEY=""
+        parse_opts --obf-profile="$profile"
+        validate_config
+        valid_hex64 "$OBF_KEY"
+        run server_argv
+        [[ "$output" == *$'-obf-profile\n'"$profile"$'\n-obf-key\n'"$OBF_KEY"* ]]
+        json=$(decode_uri "$(freeturn_uri cid phone "")")
+        [[ "$json" == *'"obf":"'"$profile"'","key":"'"$OBF_KEY"'"'* ]]
+    done
+}
+
 @test "server_argv: external tcp + kcp, obf none" {
     BACKEND=external CONNECT=127.0.0.1:443 PROXY_MODE=tcp OBF_PROFILE=none KCP_ARGS="-kcp-mtu 1200"
     run server_argv

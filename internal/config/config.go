@@ -15,7 +15,7 @@ type TURNOpts struct {
 	Stagger      time.Duration
 }
 
-// ObfProfile - wire-профиль обфускации TURN-payload (internal/wire/<profile>/).
+// ObfProfile - wire-профиль обфускации TURN-payload (internal/wire/).
 type ObfProfile string
 
 const (
@@ -23,6 +23,8 @@ const (
 	ObfProfileRTPOpus  ObfProfile = "rtpopus"  // RTP/opus + ChaCha20-Poly1305 AEAD
 	ObfProfileRTPOpus2 ObfProfile = "rtpopus2" // rtpopus + RTP header extension (мимикрия под WebRTC)
 	ObfProfileRTPOpus3 ObfProfile = "rtpopus3" // rtpopus2 + abs-send-time + VAD + loss simulation + variable ts
+	ObfProfileRTPVP8   ObfProfile = "rtpvp8"   // RTP/VP8: кадры с общим timestamp + ChaCha20-Poly1305, экспериментальный
+	ObfProfileRTPH264  ObfProfile = "rtph264"  // как rtpvp8, но RTP/H.264 (Single NAL / FU-A), экспериментальный
 )
 
 type ObfOpts struct {

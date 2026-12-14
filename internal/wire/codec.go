@@ -11,6 +11,7 @@ import (
 	"github.com/toffeehpa/free-turn-proxy/internal/wire/rtpopus"
 	"github.com/toffeehpa/free-turn-proxy/internal/wire/rtpopus2"
 	"github.com/toffeehpa/free-turn-proxy/internal/wire/rtpopus3"
+	"github.com/toffeehpa/free-turn-proxy/internal/wire/rtpvideo"
 	"github.com/toffeehpa/free-turn-proxy/internal/wire/shape"
 )
 
@@ -19,6 +20,8 @@ const (
 	ProfileRTPOpus  = "rtpopus"
 	ProfileRTPOpus2 = "rtpopus2"
 	ProfileRTPOpus3 = "rtpopus3"
+	ProfileRTPVP8   = rtpvideo.VP8
+	ProfileRTPH264  = rtpvideo.H264
 )
 
 // Codec определяет методы кодирования и декодирования пакетов wire-профиля.
@@ -43,6 +46,8 @@ func NewClientCodec(profile string, key []byte) (Codec, error) {
 		return rtpopus2.NewConn(key, false)
 	case ProfileRTPOpus3:
 		return rtpopus3.NewConn(key, false)
+	case ProfileRTPVP8, ProfileRTPH264:
+		return rtpvideo.NewConn(profile, key, false)
 	default:
 		return nil, fmt.Errorf("wire: unknown obf profile %q", profile)
 	}
@@ -86,6 +91,12 @@ func serverCodecFactory(profile string, key []byte) (NewServerCodec, error) {
 			return nil, err
 		}
 		return func() (Codec, error) { return rtpopus3.NewConnFromState(st, true) }, nil
+	case ProfileRTPVP8, ProfileRTPH264:
+		st, err := rtpvideo.NewState(profile, key)
+		if err != nil {
+			return nil, err
+		}
+		return func() (Codec, error) { return rtpvideo.NewConnFromState(st, true) }, nil
 	default:
 		return nil, fmt.Errorf("wire: profile %q has no server listener", profile)
 	}

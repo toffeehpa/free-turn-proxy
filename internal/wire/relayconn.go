@@ -4,6 +4,8 @@ import (
 	"net"
 	"sync"
 	"time"
+
+	"github.com/toffeehpa/free-turn-proxy/internal/wire/rtpvideo"
 )
 
 var relayBufPool = sync.Pool{
@@ -56,6 +58,9 @@ func (r *RelayPacketConn) WriteTo(b []byte, addr net.Addr) (int, error) {
 	if r.Codec == nil {
 		return r.Relay.WriteTo(b, peer)
 	}
+	if video, ok := r.Codec.(*rtpvideo.Conn); ok {
+		return video.WriteTo(r.Relay, b, peer)
+	}
 	wireLen := r.Codec.MaxWire(len(b))
 
 	bp := relayBufPool.Get().(*[]byte) //nolint:errcheck // pool New always returns *[]byte
@@ -77,7 +82,19 @@ func (r *RelayPacketConn) WriteTo(b []byte, addr net.Addr) (int, error) {
 	return len(b), nil
 }
 
-func (r *RelayPacketConn) Close() error                       { return r.Relay.Close() }
+// Stop отменяет отложенные записи без закрытия общей аллокации.
+func (r *RelayPacketConn) Stop() {
+	if video, ok := r.Codec.(*rtpvideo.Conn); ok {
+		video.Stop()
+	}
+}
+
+func (r *RelayPacketConn) Close() error {
+	err := r.Relay.Close()
+	r.Stop()
+	return err
+}
+
 func (r *RelayPacketConn) LocalAddr() net.Addr                { return r.Relay.LocalAddr() }
 func (r *RelayPacketConn) SetDeadline(t time.Time) error      { return r.Relay.SetDeadline(t) }
 func (r *RelayPacketConn) SetReadDeadline(t time.Time) error  { return r.Relay.SetReadDeadline(t) }

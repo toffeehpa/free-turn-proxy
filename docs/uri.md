@@ -27,7 +27,7 @@ Payload - JSON-объект, закодированный `base64url` (без pa
 | `transport` | `-transport` | транспорт до TURN-реле: `tcp` \| `udp`. |
 | `mode` | `-mode` | режим туннеля: `udp` \| `tcp`; отсутствует - `udp`. |
 | `bond` | `-bond` | объединять сессии для одного TCP-соединения (`true`); только `mode: tcp`, по умолчанию выключено. |
-| `obf` | `-obf-profile` | профиль обфускации (`rtpopus` \| `rtpopus2` \| `rtpopus3`); `none` опускается. |
+| `obf` | `-obf-profile` | профиль обфускации (`rtpopus` \| `rtpopus2` \| `rtpopus3` \| `rtpvp8` \| `rtph264`); `none` опускается. |
 | `key` | `-obf-key` | ключ обфускации (hex), только при заданном `obf`. |
 | `n` | `-n` | число TURN-потоков; отсутствует - дефолт клиента. |
 | `spc` | `-streams-per-cred` | потоков на один кеш учёток; отсутствует - дефолт клиента. |

@@ -68,7 +68,7 @@ PROXY_MODE="udp"               # udp | tcp (tcp только для external)
 LISTEN_PORT="56000"
 WG_PORT="51820"
 WG_NET="10.13.13.0/24"
-OBF_PROFILE="rtpopus3"         # rtpopus3 | rtpopus2 | rtpopus | none
+OBF_PROFILE="rtpopus3"         # rtpopus3 | rtpopus2 | rtpopus | rtpvp8 | rtph264 | none
 OBF_KEY=""
 KCP_ARGS=""                    # argv-токены -kcp-* сервера, только tcp
 SFU_ROOM=""                    # ссылка звонка для sfubridge; пусто - без моста
@@ -567,11 +567,11 @@ validate_config() {
     fi
 
     case "$OBF_PROFILE" in
-        rtpopus3|rtpopus2|rtpopus)
+        rtpopus3|rtpopus2|rtpopus|rtpvp8|rtph264)
             [ -n "$OBF_KEY" ] || OBF_KEY="$(openssl rand -hex 32)"
             valid_hex64 "$OBF_KEY" || fail bad_arg "obf-key: 64 hex-символа" ;;
         none) OBF_KEY="" ;;
-        *) fail bad_arg "obf-profile: rtpopus3 | rtpopus2 | rtpopus | none" ;;
+        *) fail bad_arg "obf-profile: rtpopus3 | rtpopus2 | rtpopus | rtpvp8 | rtph264 | none" ;;
     esac
 
     if [ -z "$PUBLIC_HOST" ]; then
@@ -1659,6 +1659,8 @@ wizard() {
         rtpopus3 "rtpopus3 (рекомендуется)" \
         rtpopus2 "rtpopus2" \
         rtpopus  "rtpopus" \
+        rtpvp8   "rtpvp8 (экспериментально)" \
+        rtph264  "rtph264 (экспериментально)" \
         none     "none (без обфускации - VK режет скорость)"
     [ -n "$PUBLIC_HOST" ] || PUBLIC_HOST=$(get_public_ip || true)
     ask PUBLIC_HOST "Адрес сервера для ссылок клиентов" "$PUBLIC_HOST" valid_host
@@ -1758,7 +1760,7 @@ Free Turn Proxy - установщик и контроллер сервера.
   --wg-port=N              порт WireGuard (default $WG_PORT, наружу не открывается)
   --method=docker|systemd  запуск FreeTurn (default docker)
   --listen-port=N          внешний UDP-порт FreeTurn (default $LISTEN_PORT)
-  --obf-profile=P          rtpopus3 | rtpopus2 | rtpopus | none (default rtpopus3)
+  --obf-profile=P          rtpopus3 | rtpopus2 | rtpopus | rtpvp8 | rtph264 | none (default rtpopus3)
   --obf-key=HEX64          ключ обфускации (нет - сгенерируется)
   --host=HOST              адрес сервера в ссылках (нет - внешний IP)
   --version=TAG            версия FreeTurn (default latest)
