@@ -208,7 +208,7 @@ func TestLossAndReordering(t *testing.T) {
 	}
 	for _, i := range []int{3, 0, 2} {
 		got, err := s.UnwrapInPlace(frames[i])
-		if err != nil || !bytes.Equal(got, []byte{byte(i)}) {
+		if err != nil || !bytes.Equal(got, []byte{byte(i)}) { //nolint:gosec // i - номер пакета в кадре, меньше 256
 			t.Fatalf("packet %d: %v", i, err)
 		}
 	}

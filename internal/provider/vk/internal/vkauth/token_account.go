@@ -117,7 +117,7 @@ func (c *Client) accountCall(ctx context.Context, a *accountState, streamID int)
 	if err != nil {
 		return "", "", nil, fmt.Errorf("failed to initialize tls_client: %w", err)
 	}
-	if err := c.accountToken(ctx, httpClient, profile, a, streamID); err != nil {
+	if err = c.accountToken(ctx, httpClient, profile, a, streamID); err != nil {
 		return "", "", nil, err
 	}
 
@@ -247,7 +247,7 @@ func (c *Client) accountRefresh(ctx context.Context, profile browserprofile.Prof
 	return fmt.Errorf("%w: p cookie did not renew the session", ErrAccountDead)
 }
 
-func (c *Client) accountForm(ctx context.Context, httpClient tlsclient.HttpClient, profile browserprofile.Profile, url string, form neturl.Values, cookie string) (map[string]any, error) {
+func (*Client) accountForm(ctx context.Context, httpClient tlsclient.HttpClient, profile browserprofile.Profile, url string, form neturl.Values, cookie string) (map[string]any, error) {
 	req, err := fhttp.NewRequestWithContext(ctx, fhttp.MethodPost, url, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err

@@ -55,7 +55,7 @@ func (f *fakeVKBackend) serve(t *testing.T) *httptest.Server {
 		case r.URL.Query().Get("role") == "fast_return":
 			f.step("refresh")
 			if c, err := r.Cookie("p"); err == nil && c.Value == "good-p" {
-				http.SetCookie(w, &http.Cookie{Name: "remixsid", Value: "fresh", Path: "/"})
+				http.SetCookie(w, &http.Cookie{Name: "remixsid", Value: "fresh", Path: "/"}) //nolint:gosec // тестовый сервер по http, Secure не дал бы куке вернуться
 			}
 			w.WriteHeader(http.StatusOK)
 		case r.URL.Path == "/method/messages.getCallToken":

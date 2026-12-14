@@ -38,7 +38,7 @@ func TestH264Frame(t *testing.T) {
 				t.Fatalf("timestamp delta %d", pkt.Timestamp-c.base)
 			}
 			got, err := s.UnwrapInPlace(p)
-			if err != nil || !bytes.Equal(got, []byte{byte(i)}) {
+			if err != nil || !bytes.Equal(got, []byte{byte(i)}) { //nolint:gosec // i - номер пакета в кадре, меньше 256
 				t.Fatalf("packet %d: %v", i, err)
 			}
 			if !bytes.Equal(p[nonceEnd:len(p)-tagLen-1], headers[i]) {

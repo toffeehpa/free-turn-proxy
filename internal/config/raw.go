@@ -145,6 +145,10 @@ func assemble(r raw) (*Client, error) {
 	if tunnelMTU <= 0 {
 		tunnelMTU = tunnel.DefaultMTU
 	}
+	accounts, err := vkAccountsOf(r)
+	if err != nil {
+		return nil, err
+	}
 
 	c := &Client{
 		TURN: TURNOpts{
@@ -171,7 +175,7 @@ func assemble(r raw) (*Client, error) {
 			StreamsPerCred: r.StreamsPerCred,
 			ManualCaptcha:  r.ManualCaptcha,
 			Platform:       platform,
-			Accounts:       r.Accounts,
+			Accounts:       accounts,
 			AccountsOnly:   r.AccountsOnly,
 		},
 		DNS: DNSOpts{Mode: r.DNSMode},
@@ -193,18 +197,11 @@ func assemble(r raw) (*Client, error) {
 	if r.DNSServers != "" {
 		c.DNS.Servers = strings.Split(r.DNSServers, ",")
 	}
-	if r.AccountsFile != "" {
-		accounts, err := readVKAccounts(r.AccountsFile)
-		if err != nil {
-			return nil, err
-		}
-		c.VK.Accounts = append(c.VK.Accounts, accounts...)
-	}
 
 	if c.Obf.GenKey {
 		return c, nil
 	}
-	if err := validateObfProfile(c.Obf.Profile); err != nil {
+	if err = validateObfProfile(c.Obf.Profile); err != nil {
 		return nil, err
 	}
 	key, err := rtpopus.DecodeKey(c.Obf.Enabled(), r.ObfKey)
@@ -241,6 +238,18 @@ func normalizeVKLinks(links, link string) []string {
 		return nil
 	}
 	return out
+}
+
+// vkAccountsOf - аккаунты из JSON-конфига и файла -vk-accounts.
+func vkAccountsOf(r raw) ([]VKAccount, error) {
+	if r.AccountsFile == "" {
+		return r.Accounts, nil
+	}
+	fromFile, err := readVKAccounts(r.AccountsFile)
+	if err != nil {
+		return nil, err
+	}
+	return append(r.Accounts, fromFile...), nil
 }
 
 // readVKAccounts читает сессии аккаунтов из файла: в аргументах куки видны в ps.

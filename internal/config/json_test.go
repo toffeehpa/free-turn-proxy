@@ -176,10 +176,10 @@ func TestClientJSONVKAccounts(t *testing.T) {
 	if len(c.VK.Accounts) != 1 || c.VK.Accounts[0] != (VKAccount{P: "pp", RemixSID: "rs", UA: "UA"}) {
 		t.Fatalf("VK.Accounts = %+v", c.VK.Accounts)
 	}
-	if _, err := ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"remixsid":"rs"}]}}`), ""); err == nil {
+	if _, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"remixsid":"rs"}]}}`), ""); err == nil {
 		t.Fatal("account without p accepted")
 	}
-	if _, err := ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accountsOnly":true}}`), ""); err == nil {
+	if _, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accountsOnly":true}}`), ""); err == nil {
 		t.Fatal("accountsOnly without accounts accepted")
 	}
 	c, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"links":["https://vk.ru/call/join/abc"],"accountsOnly":true,"accounts":[{"p":"pp"}]}}`), "")
