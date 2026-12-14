@@ -1,6 +1,6 @@
 module github.com/toffeehpa/free-turn-proxy
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20260814
