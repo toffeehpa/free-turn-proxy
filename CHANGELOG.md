@@ -1,5 +1,25 @@
 # Changelog
 
+## [4.3.0](https://github.com/toffeehpa/free-turn-proxy/compare/v4.2.2...v4.3.0) (2026-12-14)
+
+
+### Features
+
+* **client:** провайдер vkteams - TURN из звонка гостя VK Teams ([71cb354](https://github.com/toffeehpa/free-turn-proxy/commit/71cb354d1874a47948d1caa35d4f1d2179324668))
+* **client:** провайдер vkteams, аккаунты VK и профили rtpvp8, rtph264 ([b9f4795](https://github.com/toffeehpa/free-turn-proxy/commit/b9f47952890ca6497e709734195ba0d6cc2fc48d))
+* **proxy:** -alloc-stagger - случайные паузы между TURN-выделениями ([52ab30e](https://github.com/toffeehpa/free-turn-proxy/commit/52ab30e7ca2c75d4e1b91c6598014cb5582d81a1))
+* **sfu:** вход гостем VK Teams и sfubridge -create ([38969ff](https://github.com/toffeehpa/free-turn-proxy/commit/38969ff0ac7c38ea5ca0bc19b917b6f828c3148e))
+* **vkauth:** аккаунты VK после отказа гостю Teams ([3a2b19c](https://github.com/toffeehpa/free-turn-proxy/commit/3a2b19ca3f0d22d96b68ca2b8fb6736f769e847e))
+* **vkauth:** гость Teams входит в звонок по ссылке ([8ef1b9a](https://github.com/toffeehpa/free-turn-proxy/commit/8ef1b9a009ccb0c9787a01650c56cd5e00cb577a))
+* **wire:** профили обфускации rtpvp8 и rtph264 ([a1ab424](https://github.com/toffeehpa/free-turn-proxy/commit/a1ab4243a5bb4a0bb252256fb0804a88c5d805ae))
+
+
+### Bug Fixes
+
+* **deps:** обновить Go 1.26.11 -&gt; 1.26.12 ([29a7579](https://github.com/toffeehpa/free-turn-proxy/commit/29a7579c76f621ed2e0b5355cb22d599f274d220))
+* update deps for vuln pass ([b096a5b](https://github.com/toffeehpa/free-turn-proxy/commit/b096a5b5e3e212a2d93759e194bcb91c43e79687))
+* устранение предупреждений линтера ([16ee7c6](https://github.com/toffeehpa/free-turn-proxy/commit/16ee7c6bf1a0e30bf6ea3795a8d8b391b338def4))
+
 ## [4.2.2](https://github.com/toffeehpa/free-turn-proxy/compare/v4.2.1...v4.2.2) (2026-11-17)
 
 
