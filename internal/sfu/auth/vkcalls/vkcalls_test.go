@@ -52,7 +52,9 @@ func newFakeVK(t *testing.T) *fakeVK {
 	return f
 }
 
-func (f *fakeVK) provider() Provider { return Provider{APIBase: f.api.URL, FBBase: f.fb.URL} }
+func (f *fakeVK) provider() Provider {
+	return Provider{APIBase: f.api.URL, FBBase: f.fb.URL, VKGuest: true}
+}
 
 func formMap(r *http.Request) map[string]string {
 	out := make(map[string]string, len(r.PostForm))

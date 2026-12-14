@@ -68,7 +68,7 @@ PROXY_MODE="udp"               # udp | tcp (tcp только для external)
 LISTEN_PORT="56000"
 WG_PORT="51820"
 WG_NET="10.13.13.0/24"
-OBF_PROFILE="rtpopus3"         # rtpopus3 | rtpopus2 | rtpopus | none
+OBF_PROFILE="rtpopus3"         # rtpopus3 | rtpopus2 | rtpopus | rtpvp8 | rtph264 | none
 OBF_KEY=""
 KCP_ARGS=""                    # argv-токены -kcp-* сервера, только tcp
 SFU_ROOM=""                    # ссылка звонка для sfubridge; пусто - без моста
@@ -105,7 +105,7 @@ valid_hostport() {
     [[ "$1" =~ ^(\[[0-9a-fA-F:]{2,39}\]|[a-zA-Z0-9.-]{1,253}):([0-9]{1,5})$ ]] && valid_port "${BASH_REMATCH[2]}"
 }
 valid_kcp()    { [[ "$1" =~ ^((-kcp-(nodelay|interval|resend|nc|sndwnd|rcvwnd|mtu)\ [0-9]{1,6}|-kcp-acknodelay=(true|false))( |$))*$ ]]; }
-valid_sfu_room() { [ -z "$1" ] || [[ "$1" =~ ^https://(m\.)?vk\.(ru|com)/call/join/[A-Za-z0-9_-]+/?$ ]]; }
+valid_sfu_room() { [ -z "$1" ] || [ "$1" = new ] || [[ "$1" =~ ^https://(m\.)?vk\.(ru|com)/call/join/[A-Za-z0-9_-]+/?$ ]]; }
 valid_version() { [[ "$1" =~ ^(latest|local|v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?)$ ]]; }
 
 # Подсеть WG: сетевой адрес, префикс /16../29 (сервер .1, клиенты с .2).
@@ -552,7 +552,7 @@ validate_config() {
     fi
     [ -z "$LOCAL_BIN" ] || [ -f "$LOCAL_BIN" ] || fail bad_arg "bin: нет файла $LOCAL_BIN"
     valid_kcp "$KCP_ARGS"                         || fail bad_arg "kcp: неверные параметры"
-    valid_sfu_room "$SFU_ROOM"                    || fail bad_arg "sfu-room: https://vk.ru/call/join/<код>"
+    valid_sfu_room "$SFU_ROOM"                    || fail bad_arg "sfu-room: new | https://vk.ru/call/join/<код>"
     valid_port "$FT_WEB_PORT"                     || fail bad_arg "web-port: 1-65535"
     [[ "$FT_WEB_TTL" =~ ^[0-9]{2,6}$ ]] && [ "$FT_WEB_TTL" -ge 60 ] || fail bad_arg "web-ttl: от 60 секунд"
 
@@ -567,11 +567,11 @@ validate_config() {
     fi
 
     case "$OBF_PROFILE" in
-        rtpopus3|rtpopus2|rtpopus)
+        rtpopus3|rtpopus2|rtpopus|rtpvp8|rtph264)
             [ -n "$OBF_KEY" ] || OBF_KEY="$(openssl rand -hex 32)"
             valid_hex64 "$OBF_KEY" || fail bad_arg "obf-key: 64 hex-символа" ;;
         none) OBF_KEY="" ;;
-        *) fail bad_arg "obf-profile: rtpopus3 | rtpopus2 | rtpopus | none" ;;
+        *) fail bad_arg "obf-profile: rtpopus3 | rtpopus2 | rtpopus | rtpvp8 | rtph264 | none" ;;
     esac
 
     if [ -z "$PUBLIC_HOST" ]; then
@@ -792,10 +792,22 @@ bridge_remove() {
     systemctl daemon-reload 2>/dev/null || true
 }
 
+# Несозданный звонок не должен остаться в install.conf словом new.
+bridge_unset_new() { [ "$SFU_ROOM" != new ] || { SFU_ROOM=""; save_config; }; }
+
 bridge_apply() {
     if [ -z "$SFU_ROOM" ]; then bridge_remove; return 0; fi
-    has_systemd || { log_warn "systemd не найден - SFU-мост не поставлен"; return 0; }
-    bridge_ensure || { bridge_remove; return 0; }
+    has_systemd || { log_warn "systemd не найден - SFU-мост не поставлен"; bridge_unset_new; return 0; }
+    bridge_ensure || { bridge_remove; bridge_unset_new; return 0; }
+    # Гость Teams входит только в звонок Teams: его начинает сам мост, клиент берёт ссылку из ответа apply.
+    if [ "$SFU_ROOM" = new ]; then
+        local room
+        room=$("$BRIDGE_BIN" -create 2>/dev/null) || room=""
+        valid_sfu_room "$room" && [ "$room" != new ] || room=""
+        SFU_ROOM=$room
+        save_config
+        [ -n "$SFU_ROOM" ] || { log_warn "SFU-мост: не удалось начать звонок"; bridge_remove; return 0; }
+    fi
     cat > "$BRIDGE_UNIT" <<EOF
 [Unit]
 Description=Free Turn Proxy SFU bridge
@@ -1233,6 +1245,7 @@ cmd_apply() {
     conf=$(client_conf_file "$OWNER")
     d_raw owner "{\"client_id\":\"$cid\",\"pub\":\"$pub\",\"conf_b64\":\"$(conf_b64 "$conf" || true)\",\"link\":\"$(client_link "$OWNER" "$cid")\"}"
     d_str obf_key "$OBF_KEY"
+    d_str sfu_room "$SFU_ROOM"
     d_bool needs_restart "$([ -n "$PREV_SHARE" ] && [ "$PREV_SHARE" != "$(share_fingerprint)" ] && echo true || echo false)"
     ok
 }
@@ -1646,6 +1659,8 @@ wizard() {
         rtpopus3 "rtpopus3 (рекомендуется)" \
         rtpopus2 "rtpopus2" \
         rtpopus  "rtpopus" \
+        rtpvp8   "rtpvp8 (экспериментально)" \
+        rtph264  "rtph264 (экспериментально)" \
         none     "none (без обфускации - VK режет скорость)"
     [ -n "$PUBLIC_HOST" ] || PUBLIC_HOST=$(get_public_ip || true)
     ask PUBLIC_HOST "Адрес сервера для ссылок клиентов" "$PUBLIC_HOST" valid_host
@@ -1745,14 +1760,14 @@ Free Turn Proxy - установщик и контроллер сервера.
   --wg-port=N              порт WireGuard (default $WG_PORT, наружу не открывается)
   --method=docker|systemd  запуск FreeTurn (default docker)
   --listen-port=N          внешний UDP-порт FreeTurn (default $LISTEN_PORT)
-  --obf-profile=P          rtpopus3 | rtpopus2 | rtpopus | none (default rtpopus3)
+  --obf-profile=P          rtpopus3 | rtpopus2 | rtpopus | rtpvp8 | rtph264 | none (default rtpopus3)
   --obf-key=HEX64          ключ обфускации (нет - сгенерируется)
   --host=HOST              адрес сервера в ссылках (нет - внешний IP)
   --version=TAG            версия FreeTurn (default latest)
   --bin=PATH               свой бинарь сервера вместо релиза (version=local)
   --kcp-*=N                параметры KCP сервера для --mode=tcp
   --web-port=N --web-ttl=S веб-раздача файлов клиентов (default 8080, 900 c)
-  --sfu-room=URL           ссылка звонка для SFU-моста (клиенты -provider sfu); пусто - без моста
+  --sfu-room=URL           ссылка звонка для SFU-моста (клиенты -provider sfu); new - мост начнёт звонок сам; пусто - без моста
 
 JSON RPC (приложение, proto $PROTO_VERSION):
   freeturn <${RPC_COMMANDS// /|}> [--ключ=значение ...]

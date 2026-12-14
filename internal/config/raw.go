@@ -1,7 +1,9 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -25,6 +27,7 @@ type raw struct {
 	N              int
 	StreamsPerCred int
 	Transport      string
+	AllocStagger   time.Duration
 	Mode           string
 	Bond           bool
 
@@ -35,6 +38,9 @@ type raw struct {
 
 	ManualCaptcha bool
 	Platform      string
+	Accounts      []VKAccount
+	AccountsFile  string
+	AccountsOnly  bool
 
 	DNSMode    string
 	DNSServers string
@@ -139,6 +145,10 @@ func assemble(r raw) (*Client, error) {
 	if tunnelMTU <= 0 {
 		tunnelMTU = tunnel.DefaultMTU
 	}
+	accounts, err := vkAccountsOf(r)
+	if err != nil {
+		return nil, err
+	}
 
 	c := &Client{
 		TURN: TURNOpts{
@@ -146,6 +156,7 @@ func assemble(r raw) (*Client, error) {
 			Port:         r.Port,
 			TransportUDP: r.Transport == TransportUDP,
 			N:            n,
+			Stagger:      r.AllocStagger,
 		},
 		Obf: ObfOpts{
 			Profile: ObfProfile(r.ObfProfile),
@@ -164,6 +175,8 @@ func assemble(r raw) (*Client, error) {
 			StreamsPerCred: r.StreamsPerCred,
 			ManualCaptcha:  r.ManualCaptcha,
 			Platform:       platform,
+			Accounts:       accounts,
+			AccountsOnly:   r.AccountsOnly,
 		},
 		DNS: DNSOpts{Mode: r.DNSMode},
 		Log: LogOpts{Debug: r.Debug},
@@ -188,7 +201,7 @@ func assemble(r raw) (*Client, error) {
 	if c.Obf.GenKey {
 		return c, nil
 	}
-	if err := validateObfProfile(c.Obf.Profile); err != nil {
+	if err = validateObfProfile(c.Obf.Profile); err != nil {
 		return nil, err
 	}
 	key, err := rtpopus.DecodeKey(c.Obf.Enabled(), r.ObfKey)
@@ -225,4 +238,29 @@ func normalizeVKLinks(links, link string) []string {
 		return nil
 	}
 	return out
+}
+
+// vkAccountsOf - аккаунты из JSON-конфига и файла -vk-accounts.
+func vkAccountsOf(r raw) ([]VKAccount, error) {
+	if r.AccountsFile == "" {
+		return r.Accounts, nil
+	}
+	fromFile, err := readVKAccounts(r.AccountsFile)
+	if err != nil {
+		return nil, err
+	}
+	return append(r.Accounts, fromFile...), nil
+}
+
+// readVKAccounts читает сессии аккаунтов из файла: в аргументах куки видны в ps.
+func readVKAccounts(path string) ([]VKAccount, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // путь задаёт пользователь флагом
+	if err != nil {
+		return nil, fmt.Errorf("-vk-accounts: %w", err)
+	}
+	var accounts []VKAccount
+	if err := json.Unmarshal(b, &accounts); err != nil {
+		return nil, fmt.Errorf("-vk-accounts: %w", err)
+	}
+	return accounts, nil
 }

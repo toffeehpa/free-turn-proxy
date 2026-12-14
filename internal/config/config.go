@@ -12,9 +12,10 @@ type TURNOpts struct {
 	Port         string
 	TransportUDP bool
 	N            int
+	Stagger      time.Duration
 }
 
-// ObfProfile - wire-профиль обфускации TURN-payload (internal/wire/<profile>/).
+// ObfProfile - wire-профиль обфускации TURN-payload (internal/wire/).
 type ObfProfile string
 
 const (
@@ -22,6 +23,8 @@ const (
 	ObfProfileRTPOpus  ObfProfile = "rtpopus"  // RTP/opus + ChaCha20-Poly1305 AEAD
 	ObfProfileRTPOpus2 ObfProfile = "rtpopus2" // rtpopus + RTP header extension (мимикрия под WebRTC)
 	ObfProfileRTPOpus3 ObfProfile = "rtpopus3" // rtpopus2 + abs-send-time + VAD + loss simulation + variable ts
+	ObfProfileRTPVP8   ObfProfile = "rtpvp8"   // RTP/VP8: кадры с общим timestamp + ChaCha20-Poly1305, экспериментальный
+	ObfProfileRTPH264  ObfProfile = "rtph264"  // как rtpvp8, но RTP/H.264 (Single NAL / FU-A), экспериментальный
 )
 
 type ObfOpts struct {
@@ -61,6 +64,17 @@ type VKOpts struct {
 	StreamsPerCred int
 	ManualCaptcha  bool
 	Platform       Platform
+	Accounts       []VKAccount
+	AccountsOnly   bool
+}
+
+// VKAccount - сессия аккаунта VK для -provider vkteams, когда гостя не пускают.
+// P - кука p с login.vk.ru, UA и SecChUA - персона, с которой был вход.
+type VKAccount struct {
+	P        string `json:"p"`
+	RemixSID string `json:"remixsid,omitempty"`
+	UA       string `json:"ua,omitempty"`
+	SecChUA  string `json:"secChUa,omitempty"`
 }
 
 type ProviderOpts struct {
@@ -68,9 +82,10 @@ type ProviderOpts struct {
 }
 
 const (
-	ProviderVK     = "vk"
-	ProviderDirect = "direct"
-	ProviderSFU    = "sfu"
+	ProviderVK      = "vk"
+	ProviderVKTeams = "vkteams"
+	ProviderDirect  = "direct"
+	ProviderSFU     = "sfu"
 )
 
 type DNSOpts struct {

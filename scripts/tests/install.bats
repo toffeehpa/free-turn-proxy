@@ -111,6 +111,19 @@ need_jq() { command -v jq >/dev/null 2>&1 || skip "нет jq"; }
     [[ "$output" == *$'-obf-profile\nrtpopus3\n-obf-key\nabc'* ]]
 }
 
+@test "видеопрофили: ключ, аргументы сервера и ссылка" {
+    for profile in rtpvp8 rtph264; do
+        OBF_KEY=""
+        parse_opts --obf-profile="$profile"
+        validate_config
+        valid_hex64 "$OBF_KEY"
+        run server_argv
+        [[ "$output" == *$'-obf-profile\n'"$profile"$'\n-obf-key\n'"$OBF_KEY"* ]]
+        json=$(decode_uri "$(freeturn_uri cid phone "")")
+        [[ "$json" == *'"obf":"'"$profile"'","key":"'"$OBF_KEY"'"'* ]]
+    done
+}
+
 @test "server_argv: external tcp + kcp, obf none" {
     BACKEND=external CONNECT=127.0.0.1:443 PROXY_MODE=tcp OBF_PROFILE=none KCP_ARGS="-kcp-mtu 1200"
     run server_argv
@@ -405,4 +418,30 @@ need_jq() { command -v jq >/dev/null 2>&1 || skip "нет jq"; }
     [ -L "$WEB_ROOT/$tok" ]
     client_delete phone
     [ ! -L "$WEB_ROOT/$tok" ]
+}
+
+@test "bridge_apply: new - звонок начинает мост, ссылка уходит в конфиг" {
+    has_systemd() { return 0; }
+    bridge_ensure() { return 0; }
+    systemctl() { return 0; }
+    BRIDGE_UNIT="$BATS_TEST_TMPDIR/bridge.service"
+    BRIDGE_BIN="$BATS_TEST_TMPDIR/sfubridge"
+    printf '#!/bin/sh\necho https://vk.ru/call/join/42abcDEF_-\n' > "$BRIDGE_BIN"
+    chmod +x "$BRIDGE_BIN"
+    SFU_ROOM=new
+    bridge_apply
+    [ "$SFU_ROOM" = https://vk.ru/call/join/42abcDEF_- ]
+    grep -q 'SFU_ROOM="https://vk.ru/call/join/42abcDEF_-"' "$CONF_FILE"
+    grep -q -- "-room $SFU_ROOM " "$BRIDGE_UNIT"
+}
+
+@test "bridge_apply: new без созданного звонка не остаётся в конфиге" {
+    has_systemd() { return 0; }
+    bridge_ensure() { return 0; }
+    bridge_remove() { :; }
+    BRIDGE_BIN=/bin/false
+    SFU_ROOM=new
+    bridge_apply
+    [ -z "$SFU_ROOM" ]
+    grep -q 'SFU_ROOM=""' "$CONF_FILE"
 }

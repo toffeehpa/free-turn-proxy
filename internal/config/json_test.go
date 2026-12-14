@@ -156,6 +156,38 @@ func TestClientJSONTimingMsMapsToDuration(t *testing.T) {
 	}
 }
 
+func TestClientJSONStaggerMsMapsToDuration(t *testing.T) {
+	in := `{"peer":"1.2.3.4:5000","vk":{"links":["A"]},"turn":{"staggerMs":2000}}`
+	c, err := ParseClientJSON([]byte(in), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TURN.Stagger != 2*time.Second {
+		t.Errorf("TURN.Stagger = %v, want 2s", c.TURN.Stagger)
+	}
+}
+
+func TestClientJSONVKAccounts(t *testing.T) {
+	in := `{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"p":"pp","remixsid":"rs","ua":"UA"}]}}`
+	c, err := ParseClientJSON([]byte(in), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.VK.Accounts) != 1 || c.VK.Accounts[0] != (VKAccount{P: "pp", RemixSID: "rs", UA: "UA"}) {
+		t.Fatalf("VK.Accounts = %+v", c.VK.Accounts)
+	}
+	if _, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accounts":[{"remixsid":"rs"}]}}`), ""); err == nil {
+		t.Fatal("account without p accepted")
+	}
+	if _, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"accountsOnly":true}}`), ""); err == nil {
+		t.Fatal("accountsOnly without accounts accepted")
+	}
+	c, err = ParseClientJSON([]byte(`{"peer":"1.2.3.4:5000","provider":"vkteams","vk":{"links":["https://vk.ru/call/join/abc"],"accountsOnly":true,"accounts":[{"p":"pp"}]}}`), "")
+	if err != nil || !c.VK.AccountsOnly || len(c.VK.Links) != 1 || c.VK.Links[0] != "abc" {
+		t.Fatalf("vkteams with link: %+v, %v", c.VK, err)
+	}
+}
+
 // Старый JSON без секций mode/kcp обязан читаться: поля optional, дефолт - udp.
 func TestParseClientJSONLegacyWithoutMode(t *testing.T) {
 	data := `{"peer":"1.2.3.4:5000","vk":{"links":["abcdef"]}}`

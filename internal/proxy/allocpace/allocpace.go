@@ -6,18 +6,27 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/toffeehpa/free-turn-proxy/internal/randx"
 )
 
 const DefaultInterval = 200 * time.Millisecond
 
 type Pacer struct {
-	mu   sync.Mutex
-	next time.Time
-	step time.Duration
+	mu     sync.Mutex
+	next   time.Time
+	step   time.Duration
+	jitter time.Duration
 }
 
 func New(step time.Duration) *Pacer {
 	return &Pacer{step: step}
+}
+
+// NewSpread разносит выделения на случайные паузы вокруг mean: залп выделений с
+// одного IP за секунду не похож на участника звонка.
+func NewSpread(mean time.Duration) *Pacer {
+	return &Pacer{step: mean / 2, jitter: mean}
 }
 
 // Wait возвращает false, только если ctx отменён - слот всё равно занят и не переиспользуется.
@@ -47,6 +56,10 @@ func (p *Pacer) slot() time.Time {
 		p.next = now
 	}
 	slot := p.next
-	p.next = slot.Add(p.step)
+	step := p.step
+	if p.jitter > 0 {
+		step += time.Duration(float64(p.jitter) * randx.Float64())
+	}
+	p.next = slot.Add(step)
 	return slot
 }

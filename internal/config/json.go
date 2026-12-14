@@ -46,6 +46,7 @@ type turnJSON struct {
 	Transport string `json:"transport"`
 	Host      string `json:"host"`
 	Port      string `json:"port"`
+	StaggerMs int    `json:"staggerMs,omitempty"`
 }
 
 type proxyJSON struct {
@@ -55,10 +56,12 @@ type proxyJSON struct {
 }
 
 type vkJSON struct {
-	Links          []string `json:"links"`
-	StreamsPerCred int      `json:"streamsPerCred"`
-	ManualCaptcha  bool     `json:"manualCaptcha"`
-	Platform       string   `json:"platform"`
+	Links          []string    `json:"links"`
+	StreamsPerCred int         `json:"streamsPerCred"`
+	ManualCaptcha  bool        `json:"manualCaptcha"`
+	Platform       string      `json:"platform"`
+	Accounts       []VKAccount `json:"accounts,omitempty"`
+	AccountsOnly   bool        `json:"accountsOnly,omitempty"`
 }
 
 type obfJSON struct {
@@ -137,6 +140,7 @@ func defaultClientJSON() ClientJSON {
 			Transport: r.Transport,
 			Host:      r.Turn,
 			Port:      r.Port,
+			StaggerMs: int(r.AllocStagger / time.Millisecond),
 		},
 		Proxy: proxyJSON{Mode: r.Mode, Listen: r.Listen},
 		KCP:   kcpJSONFrom(r.KCP),
@@ -173,6 +177,7 @@ func (j ClientJSON) toRaw() raw {
 		N:              j.TURN.N,
 		StreamsPerCred: j.VK.StreamsPerCred,
 		Transport:      j.TURN.Transport,
+		AllocStagger:   time.Duration(j.TURN.StaggerMs) * time.Millisecond,
 		Mode:           j.Proxy.Mode,
 		Bond:           j.Proxy.Bond,
 
@@ -182,6 +187,8 @@ func (j ClientJSON) toRaw() raw {
 
 		ManualCaptcha: j.VK.ManualCaptcha,
 		Platform:      j.VK.Platform,
+		Accounts:      j.VK.Accounts,
+		AccountsOnly:  j.VK.AccountsOnly,
 
 		DNSMode:    j.DNS.Mode,
 		DNSServers: strings.Join(j.DNS.Servers, ","),

@@ -17,6 +17,9 @@ import (
 
 	"github.com/toffeehpa/free-turn-proxy/internal/logx"
 	"github.com/toffeehpa/free-turn-proxy/internal/sfu"
+	"github.com/toffeehpa/free-turn-proxy/internal/sfu/auth"
+	"github.com/toffeehpa/free-turn-proxy/internal/sfu/auth/vkcalls"
+	"github.com/toffeehpa/free-turn-proxy/internal/sfu/protect"
 	"github.com/toffeehpa/free-turn-proxy/internal/shutdown"
 )
 
@@ -35,6 +38,7 @@ func main() {
 	fps := fs.Int("fps", 0, "кадров в секунду видеотрека; 0 - дефолт (120). Выше - меньше пинг")
 	batch := fs.Int("batch", 0, "пакетов в одном кадре; 0 - дефолт (64). Меньше - ровнее пинг под нагрузкой")
 	debug := fs.Bool("debug", false, "подробный лог")
+	create := fs.Bool("create", false, "начать звонок гостем VK Teams, напечатать ссылку для -room и выйти")
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			os.Exit(0)
@@ -42,6 +46,16 @@ func main() {
 		os.Exit(2)
 	}
 	logger := logx.New(*debug)
+	if *create {
+		// Вход гостем Teams пускает только в звонок Teams: ссылка звонка VK не подойдёт.
+		link, err := vkcalls.New().CreateGuestRoom(context.Background(), auth.Config{Resolver: protect.NewResolver(*dns)})
+		if err != nil {
+			logger.Errorf("create room: %v", err)
+			os.Exit(1)
+		}
+		fmt.Println(link)
+		return
+	}
 	logger.Infof("Free Turn Proxy sfubridge version=%s", version)
 	if *room == "" {
 		logger.Errorf("-room is required")

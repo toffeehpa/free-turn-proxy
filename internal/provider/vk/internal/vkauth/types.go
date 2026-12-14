@@ -50,6 +50,7 @@ var (
 	ErrInvalidJoinLink       = errors.Join(provider.ErrFatalNoStreams, errors.New("INVALID_JOIN_LINK"))
 	ErrAnonymousBlocked      = errors.Join(provider.ErrFatalNoStreams, errors.New("ANON_BLOCKED"))
 	ErrCallFull              = errors.Join(provider.ErrFatalNoStreams, errors.New("CALL_FULL"))
+	ErrAccountsExhausted     = errors.Join(provider.ErrFatalNoStreams, errors.New("VK_ACCOUNTS_RELOGIN"))
 	ErrVKAuthFailed          = errors.New("VK authorization failed")
 	ErrVKRateLimit           = errors.New("VK rate limit")
 )

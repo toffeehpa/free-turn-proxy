@@ -10,7 +10,7 @@ import (
 func TestListenCodecRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	for _, profile := range []string{ProfileRTPOpus, ProfileRTPOpus2, ProfileRTPOpus3} {
+	for _, profile := range []string{ProfileRTPOpus, ProfileRTPOpus2, ProfileRTPOpus3, ProfileRTPVP8, ProfileRTPH264} {
 		t.Run(profile, func(t *testing.T) {
 			t.Parallel()
 

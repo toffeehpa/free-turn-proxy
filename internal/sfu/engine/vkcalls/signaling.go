@@ -32,6 +32,10 @@ var (
 	ErrSignalingFrameTooLarge = errors.New("vkcalls: signaling command exceeds one frame")
 )
 
+// clientTypeTeams marks a VK Teams guest: its signaling must say so and come
+// from the Teams origin, or the SFU closes the socket on connection.
+const clientTypeTeams = "VK_TEAMS"
+
 const (
 	wsHandshakeTimeout = 20 * time.Second
 	commandTimeout     = 15 * time.Second
@@ -106,8 +110,8 @@ type signalingClient struct {
 
 // dialSignaling opens the signaling socket. The endpoint comes from the auth
 // provider's join response and already carries the token and userId query.
-func dialSignaling(ctx context.Context, endpoint string, resolver protect.Lookup) (*signalingClient, error) {
-	target, err := signalingURL(endpoint)
+func dialSignaling(ctx context.Context, endpoint, clientType string, resolver protect.Lookup) (*signalingClient, error) {
+	target, err := signalingURL(endpoint, clientType)
 	if err != nil {
 		return nil, err
 	}
@@ -122,9 +126,13 @@ func dialSignaling(ctx context.Context, endpoint string, resolver protect.Lookup
 		}
 		logger.Debugf("vkcalls: signaling url %s?%s", parsed.Path, q.Encode())
 	}
+	origin := "https://vk.com"
+	if clientType == clientTypeTeams {
+		origin = "https://myteam.mail.ru"
+	}
 	conn, response, err := dialer.DialContext(ctx, target, http.Header{
-		"Origin":  {"https://vk.com"},
-		"Referer": {"https://vk.com/"},
+		"Origin":  {origin},
+		"Referer": {origin + "/"},
 	})
 	if response != nil && response.Body != nil {
 		_ = response.Body.Close()
@@ -145,7 +153,7 @@ func dialSignaling(ctx context.Context, endpoint string, resolver protect.Lookup
 // signalingURL extends the join endpoint with the client parameters the SDK
 // sends on a fresh join. A peer id belongs to a retry join only; carrying it
 // on a fresh join makes the SFU answer the session differently.
-func signalingURL(endpoint string) (string, error) {
+func signalingURL(endpoint, clientType string) (string, error) {
 	u, err := url.Parse(endpoint)
 	// ws:// is the local-test transport; production endpoints arrive from the
 	// auth provider, which accepts only wss.
@@ -158,7 +166,10 @@ func signalingURL(endpoint string) (string, error) {
 	q.Set("version", "5")
 	q.Set("device", "browser")
 	q.Set("capabilities", capabilitiesBitmask)
-	q.Set("clientType", "VK")
+	if clientType == "" {
+		clientType = "VK"
+	}
+	q.Set("clientType", clientType)
 	q.Set("tgt", "join")
 	u.RawQuery = q.Encode()
 	return u.String(), nil

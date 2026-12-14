@@ -14,6 +14,9 @@ import (
 	"github.com/toffeehpa/free-turn-proxy/internal/statedir"
 )
 
+// Account - сессия аккаунта VK, которой Relay пользуется, когда гостя Teams не пускают.
+type Account = vkauth.Account
+
 type Config struct {
 	Link            string
 	Dialer          net.Dialer
@@ -24,6 +27,9 @@ type Config struct {
 	Credentials     []vkauth.VKCredentials
 	FingerprintSeed string
 	StatePaths      []string
+	Teams           bool
+	Accounts        []Account
+	AccountsOnly    bool
 	Log             logx.Logger
 	Debug           bool
 }
@@ -33,12 +39,13 @@ type ManualSolverFunc = vkauth.ManualSolveFunc
 
 type Provider struct {
 	link string
+	name string
 	auth *vkauth.Client
 }
 
 // New создаёт провайдер авторизации VK.
 func New(cfg Config, solver ManualSolverFunc) (*Provider, error) {
-	if cfg.Link == "" {
+	if cfg.Link == "" && !cfg.Teams {
 		return nil, fmt.Errorf("vk: empty Link")
 	}
 	captcha.SetLogger(cfg.Log)
@@ -54,9 +61,17 @@ func New(cfg Config, solver ManualSolverFunc) (*Provider, error) {
 		ManualSolver:    solver,
 		FingerprintSeed: cfg.FingerprintSeed,
 		StatePaths:      cfg.StatePaths,
+		Teams:           cfg.Teams,
+		Accounts:        cfg.Accounts,
+		AccountsOnly:    cfg.AccountsOnly,
+		GuestPaths:      statedir.Paths(vkauth.GuestStateFile),
 		Log:             cfg.Log,
 	})
-	return &Provider{link: cfg.Link, auth: auth}, nil
+	name := "vk"
+	if cfg.Teams {
+		name = "vkteams"
+	}
+	return &Provider{link: cfg.Link, name: name, auth: auth}, nil
 }
 
 func DefaultStatePaths() []string { return statedir.Paths(vkauth.PersonaStateFile) }
@@ -79,7 +94,7 @@ func (p *Provider) DropCredentials(streamID int) { p.auth.DropCredentials(stream
 
 func (p *Provider) BackoffUntilUnix() int64 { return p.auth.BackoffUntilUnix() }
 
-func (*Provider) Name() string { return "vk" }
+func (p *Provider) Name() string { return p.name }
 
 func DefaultManualSolver(ctx context.Context, e *captcha.Error, d net.Dialer, p browserprofile.Profile) (string, error) {
 	if e.RedirectURI == "" {

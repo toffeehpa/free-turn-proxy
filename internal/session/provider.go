@@ -38,10 +38,18 @@ func (s *Session) link(dialer net.Dialer, peer *net.UDPAddr) (udprelay.AuthHandl
 		return nil, nil, err
 	}
 	log.Infof("provider=%s", prov.Name())
+	var spread *allocpace.Pacer
+	if s.cfg.TURN.Stagger > 0 {
+		spread = allocpace.NewSpread(s.cfg.TURN.Stagger)
+	}
 	getCreds := func(ctx context.Context, streamID int) (string, string, []string, error) {
 		c, err := prov.GetCredentials(ctx, streamID)
 		if err != nil {
 			return "", "", nil, err
+		}
+		// Разнос меряется у самого Allocate: потоки, ждавшие общий fetch реквизитов, иначе уйдут залпом.
+		if !spread.Wait(ctx) {
+			return "", "", nil, ctx.Err()
 		}
 		return c.User, c.Pass, c.ServerAddrs, nil
 	}
@@ -96,7 +104,34 @@ func buildProvider(
 		}
 		logger.Infof("multi-provider: %d VK links, %d total streams", len(providers), total)
 		return multi.New(providers), nil
+	case config.ProviderVKTeams:
+		var link string
+		if len(cfg.VK.Links) > 0 {
+			link = cfg.VK.Links[0]
+		}
+		return vk.New(vk.Config{
+			Link:            link,
+			Dialer:          dialer,
+			Platform:        string(cfg.VK.Platform),
+			StreamsPerCache: cfg.VK.StreamsPerCred,
+			StreamsAlive:    connected.Load,
+			FingerprintSeed: cfg.ClientID,
+			StatePaths:      vk.DefaultStatePaths(),
+			Teams:           true,
+			Accounts:        vkAccounts(cfg.VK.Accounts),
+			AccountsOnly:    cfg.VK.AccountsOnly,
+			Log:             logger,
+			Debug:           cfg.Log.Debug,
+		}, solver)
 	default:
 		return nil, fmt.Errorf("unknown provider %q", cfg.Provider.Name)
 	}
+}
+
+func vkAccounts(in []config.VKAccount) []vk.Account {
+	out := make([]vk.Account, 0, len(in))
+	for _, a := range in {
+		out = append(out, vk.Account{Cookie: a.P, RemixSID: a.RemixSID, UserAgent: a.UA, SecChUa: a.SecChUA})
+	}
+	return out
 }

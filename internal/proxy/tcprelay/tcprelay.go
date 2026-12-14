@@ -387,7 +387,9 @@ func createSession(ctx context.Context, deps *Deps, params *Params, peer *net.UD
 		relayConn = shape.WrapPacketConn(relayConn, params.ObfTiming)
 		log.Debugf("[session %d] obf-timing=%s", id, params.ObfTiming)
 	}
-	dtlsConn, err := deps.DTLSDialer.Dial(ctx, &wire.RelayPacketConn{Relay: relayConn, Peer: peer, Codec: codec}, peer)
+	pc := &wire.RelayPacketConn{Relay: relayConn, Peer: peer, Codec: codec}
+	closers = append(closers, pc.Stop)
+	dtlsConn, err := deps.DTLSDialer.Dial(ctx, pc, peer)
 	if err != nil {
 		cleanup()
 		return nil, fmt.Errorf("DTLS handshake: %w", err)

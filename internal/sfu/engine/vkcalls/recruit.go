@@ -70,7 +70,7 @@ func (s *Session) recruitOne(ctx context.Context) (*signalingClient, error) {
 	if err != nil {
 		return nil, fmt.Errorf("guest credentials: %w", err)
 	}
-	guest, err := dialSignaling(ctx, creds.URL, s.cfg.Resolver)
+	guest, err := dialSignaling(ctx, creds.URL, creds.Extra["client_type"], s.cfg.Resolver)
 	if err != nil {
 		return nil, err
 	}

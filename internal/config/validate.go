@@ -40,6 +40,9 @@ func Validate(c *Client) error {
 	if err := validateKCPFor(c.KCP, c.Proxy.Mode); err != nil {
 		return err
 	}
+	if c.TURN.Stagger < 0 {
+		return errors.New("-alloc-stagger must not be negative")
+	}
 	return validateObfTiming(c.Obf)
 }
 
@@ -75,21 +78,43 @@ func validateProvider(c *Client) error {
 		}
 		return nil
 	case ProviderVK:
+		if len(c.VK.Links) == 0 {
+			return errors.New("vk: need at least one link (-links / -link)")
+		}
+		return validateVKAuth(c.VK)
+	case ProviderVKTeams:
+		return validateVKTeams(c.VK)
 	default:
-		return fmt.Errorf("invalid -provider value %q: must be %s | %s | %s", c.Provider.Name, ProviderVK, ProviderDirect, ProviderSFU)
+		return fmt.Errorf("invalid -provider value %q: must be %s | %s | %s | %s", c.Provider.Name, ProviderVK, ProviderVKTeams, ProviderDirect, ProviderSFU)
 	}
-	if len(c.VK.Links) == 0 {
-		return errors.New("vk: need at least one link (-links / -link)")
-	}
-	if c.VK.StreamsPerCred <= 0 {
+}
+
+// validateVKAuth - общее у vk и vkteams: кеш учёток и персона авторизации.
+func validateVKAuth(vk VKOpts) error {
+	if vk.StreamsPerCred <= 0 {
 		return errors.New("-streams-per-cred must be positive")
 	}
-	switch c.VK.Platform {
+	switch vk.Platform {
 	case PlatformDesktop, PlatformMobile:
 		return nil
 	default:
-		return fmt.Errorf("invalid -platform value %q: must be %s | %s", c.VK.Platform, PlatformDesktop, PlatformMobile)
+		return fmt.Errorf("invalid -platform value %q: must be %s | %s", vk.Platform, PlatformDesktop, PlatformMobile)
 	}
+}
+
+func validateVKTeams(vk VKOpts) error {
+	if len(vk.Links) > 1 {
+		return errors.New("vkteams: at most one link")
+	}
+	if vk.AccountsOnly && len(vk.Accounts) == 0 {
+		return errors.New("-vk-accounts-only: no accounts in -vk-accounts")
+	}
+	for i, a := range vk.Accounts {
+		if a.P == "" {
+			return fmt.Errorf("vk account %d: empty p cookie", i+1)
+		}
+	}
+	return validateVKAuth(vk)
 }
 
 func validateDNSMode(m string) error {
@@ -165,6 +190,9 @@ func validateObfTiming(o ObfOpts) error {
 	if o.Timing <= 0 {
 		return nil
 	}
+	if o.Profile == ObfProfileRTPVP8 || o.Profile == ObfProfileRTPH264 {
+		return fmt.Errorf("-obf-timing is not supported with %s", o.Profile)
+	}
 	if !o.Enabled() {
 		return errors.New("-obf-timing requires -obf-profile != none")
 	}
@@ -173,9 +201,10 @@ func validateObfTiming(o ObfOpts) error {
 
 func validateObfProfile(p ObfProfile) error {
 	switch p {
-	case ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3:
+	case ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3, ObfProfileRTPVP8, ObfProfileRTPH264:
 		return nil
 	default:
-		return fmt.Errorf("invalid -obf-profile value %q: must be %s | %s | %s | %s", p, ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3)
+		return fmt.Errorf("invalid -obf-profile value %q: must be %s | %s | %s | %s | %s | %s", p,
+			ObfProfileNone, ObfProfileRTPOpus, ObfProfileRTPOpus2, ObfProfileRTPOpus3, ObfProfileRTPVP8, ObfProfileRTPH264)
 	}
 }
